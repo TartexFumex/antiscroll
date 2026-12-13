@@ -125,7 +125,7 @@ class ScreensTest {
 
     @Test fun `bottom menu has an icon per tab`() {
         rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(0, {}) {} } }
-        TABS.indices.forEach { rule.onNodeWithTag("tab-icon-$it").assertIsDisplayed() }
+        TABS.indices.forEach { rule.onNodeWithTag("tab-icon-$it", useUnmergedTree = true).assertIsDisplayed() }
         rule.onNodeWithText("Accueil").assertIsDisplayed()
     }
 
