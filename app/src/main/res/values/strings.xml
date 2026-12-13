@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Antiscroll</string>
+    <string name="service_description">Antiscroll détecte le défilement des vidéos courtes (YouTube Shorts, Instagram Reels, TikTok) pour t\'imposer une pause. Il lit uniquement le nom de l\'appli ouverte et les identifiants techniques des écrans, jamais leur contenu. Aucune donnée ne quitte le téléphone.</string>
+</resources>

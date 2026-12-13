@@ -1,0 +1,27 @@
+package app.antiscroll.data
+
+import app.antiscroll.core.Limits.Companion.MINUTE
+import app.antiscroll.core.MonitoredApp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SettingsTest {
+    @Test fun `defaults match the validated brief`() {
+        val s = Settings()
+        assertEquals(setOf(MonitoredApp.YOUTUBE, MonitoredApp.INSTAGRAM), s.enabledApps)
+        val l = s.toLimits()
+        assertEquals(20 * MINUTE, l.sessionMaxMs)
+        assertEquals(5 * MINUTE, l.cooldownMs)
+        assertNull(l.dailyCapMs)
+    }
+
+    @Test fun `settings map to limits`() {
+        val l = Settings(sessionMinutes = 10, cooldownMinutes = 15, dailyCapMinutes = 60, warnEnabled = false).toLimits()
+        assertEquals(10 * MINUTE, l.sessionMaxMs)
+        assertEquals(15 * MINUTE, l.cooldownMs)
+        assertEquals(60 * MINUTE, l.dailyCapMs)
+        assertFalse(l.warnEnabled)
+    }
+}

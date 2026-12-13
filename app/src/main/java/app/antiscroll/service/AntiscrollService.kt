@@ -1,0 +1,136 @@
+package app.antiscroll.service
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
+import android.os.Build
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import app.antiscroll.core.Action
+import app.antiscroll.core.Detection
+import app.antiscroll.core.FeedDetector
+import app.antiscroll.core.Limits
+import app.antiscroll.core.MonitoredApp
+import app.antiscroll.core.ScreenSnapshot
+import app.antiscroll.core.SessionTracker
+import app.antiscroll.data.Settings
+import app.antiscroll.data.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Lit uniquement le nom de l'appli au premier plan et les identifiants techniques des vues
+ * (jamais le texte affiché) pour savoir si l'on est dans un flux de vidéos courtes.
+ */
+class AntiscrollService : AccessibilityService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val detector = FeedDetector()
+    private val tracker = SessionTracker()
+    private lateinit var overlay: BlockOverlay
+    private lateinit var notifier: Notifier
+
+    private var settings = Settings()
+    private var current: Detection = Detection.Ignored
+    private var lastScanAt = 0L
+
+    override fun onServiceConnected() {
+        overlay = BlockOverlay(this)
+        notifier = Notifier(this)
+        LiveStatus.set { it.copy(serviceRunning = true) }
+        scope.launch {
+            SettingsRepository(applicationContext).settings.collect {
+                settings = it
+                tracker.limits = it.toLimits()
+            }
+        }
+        // Le temps passe aussi quand on regarde une vidéo sans scroller : on compte chaque seconde.
+        scope.launch {
+            while (true) {
+                delay(Limits.SECOND)
+                if (current is Detection.ShortFeed || overlay.isShowing) apply(tracker.update(now(), current))
+            }
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (event.packageName?.toString() == packageName) return
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> scan(force = true)
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
+                if (MonitoredApp.fromPackage(event.packageName) != null) scan(force = false)
+            }
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+                if (MonitoredApp.fromPackage(event.packageName) == null) return
+                scan(force = true)
+                val dy = if (Build.VERSION.SDK_INT >= 28) event.scrollDeltaY else 0
+                if (current is Detection.ShortFeed && detector.isVideoSwipe(dy, screenHeight())) tracker.onSwipe()
+            }
+        }
+    }
+
+    private fun scan(force: Boolean) {
+        val t = now()
+        if (!force && t - lastScanAt < 800) return
+        lastScanAt = t
+        val root = rootInActiveWindow ?: return
+        val pkg = root.packageName?.toString()
+        val ids = HashSet<String>()
+        var pager = false
+        if (MonitoredApp.fromPackage(pkg) != null) {
+            pager = collect(root, ids, screenHeight())
+        }
+        current = detector.detect(ScreenSnapshot(pkg, ids, pager), settings.enabledApps)
+        LiveStatus.set { it.copy(detection = current, lastViewIds = ids.sorted().take(40)) }
+        apply(tracker.update(t, current))
+    }
+
+    /** Parcours borné de l'arbre : ids des vues + présence d'un pager vertical plein écran. */
+    private fun collect(root: AccessibilityNodeInfo, ids: MutableSet<String>, screenH: Int): Boolean {
+        var pager = false
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        val r = Rect()
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 400) {
+            val n = queue.removeFirst()
+            visited++
+            n.viewIdResourceName?.let(ids::add)
+            if (!pager && n.isScrollable && screenH > 0) {
+                n.getBoundsInScreen(r)
+                val cls = n.className?.toString().orEmpty()
+                if (r.height() >= screenH * 0.85 && (cls.contains("ViewPager") || cls.contains("RecyclerView"))) {
+                    pager = n.actionList.any { it.id == android.R.id.accessibilityActionScrollDown }
+                }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let(queue::add)
+        }
+        return pager
+    }
+
+    private fun apply(action: Action) {
+        when (action) {
+            Action.None -> if (overlay.isShowing && tracker.state.blockedUntilMs == null) overlay.hide()
+            is Action.Warn -> notifier.warn(action.remainingMs)
+            is Action.Block -> overlay.show(
+                untilMs = action.untilMs,
+                reason = action.reason,
+                todayMinutes = tracker.state.todayMs / Limits.MINUTE,
+            )
+        }
+        LiveStatus.set { it.copy(tracker = tracker.state) }
+    }
+
+    private fun screenHeight() = resources.displayMetrics.heightPixels
+    private fun now() = System.currentTimeMillis()
+
+    override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        if (::overlay.isInitialized) overlay.hide()
+        LiveStatus.set { it.copy(serviceRunning = false) }
+        scope.cancel()
+        super.onDestroy()
+    }
+}

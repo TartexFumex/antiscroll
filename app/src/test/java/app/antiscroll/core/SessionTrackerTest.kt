@@ -1,0 +1,140 @@
+package app.antiscroll.core
+
+import app.antiscroll.core.Limits.Companion.MINUTE
+import app.antiscroll.core.Limits.Companion.SECOND
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SessionTrackerTest {
+    private val reels = Detection.ShortFeed(MonitoredApp.INSTAGRAM)
+    private val shorts = Detection.ShortFeed(MonitoredApp.YOUTUBE)
+    private val dms = Detection.OtherScreen(MonitoredApp.INSTAGRAM)
+    private val home = Detection.Ignored
+
+    /** Jour = tranche de 24 h depuis 0, pour tester le changement de jour sans fuseau. */
+    private fun tracker(limits: Limits = Limits()) = SessionTracker(limits) { it / (24 * 60 * MINUTE) }
+
+    /** Simule une seconde par seconde dans [d] pendant [ms] ; renvoie la dernière action non nulle. */
+    private fun SessionTracker.run(from: Long, ms: Long, d: Detection): Pair<Long, List<Action>> {
+        val actions = mutableListOf<Action>()
+        var t = from
+        while (t <= from + ms) {
+            val a = update(t, d)
+            if (a != Action.None) actions += a
+            t += SECOND
+        }
+        return (from + ms) to actions
+    }
+
+    @Test fun `time only counts in the short feed`() {
+        val tr = tracker()
+        var (t, _) = tr.run(0, 3 * MINUTE, reels)
+        t = tr.run(t + SECOND, 5 * MINUTE, dms).first
+        tr.run(t + SECOND, 1 * MINUTE, home)
+        assertEquals(3 * MINUTE, tr.state.todayMs)
+    }
+
+    @Test fun `warns once at 80 percent`() {
+        val tr = tracker()
+        val (_, actions) = tr.run(0, 17 * MINUTE, reels)
+        val warns = actions.filterIsInstance<Action.Warn>()
+        assertEquals(1, warns.size)
+        assertEquals(4 * MINUTE, warns.single().remainingMs)
+    }
+
+    @Test fun `no warning when disabled`() {
+        val tr = tracker(Limits(warnEnabled = false))
+        assertTrue(tr.run(0, 19 * MINUTE, reels).second.isEmpty())
+    }
+
+    @Test fun `blocks at the session limit for the cooldown duration`() {
+        val tr = tracker()
+        val (_, actions) = tr.run(0, 20 * MINUTE, reels)
+        val block = actions.last() as Action.Block
+        assertEquals(BlockReason.SESSION_LIMIT, block.reason)
+        assertEquals(20 * MINUTE + 5 * MINUTE, block.untilMs)
+        assertEquals(1, tr.state.blocksToday)
+        assertEquals(0, tr.state.sessionMs)
+    }
+
+    @Test fun `reopening any monitored app during cooldown blocks again`() {
+        val tr = tracker()
+        tr.run(0, 20 * MINUTE, reels)
+        val t = 22 * MINUTE
+        assertEquals(Action.Block(25 * MINUTE, BlockReason.COOLDOWN), tr.update(t, dms))
+        assertEquals(Action.Block(25 * MINUTE, BlockReason.COOLDOWN), tr.update(t + SECOND, shorts))
+        assertEquals(Action.None, tr.update(t + 2 * SECOND, home))
+    }
+
+    @Test fun `cooldown ends and a fresh session starts`() {
+        val tr = tracker()
+        tr.run(0, 20 * MINUTE, reels)
+        assertEquals(Action.None, tr.update(25 * MINUTE, home))
+        assertNull(tr.state.blockedUntilMs)
+        tr.run(25 * MINUTE + SECOND, MINUTE, reels)
+        assertEquals(MINUTE, tr.state.sessionMs)
+    }
+
+    @Test fun `short exit keeps the session, long exit resets it`() {
+        val tr = tracker()
+        var t = tr.run(0, 10 * MINUTE, reels).first
+        t = tr.run(t + SECOND, MINUTE, dms).first
+        t = tr.run(t + SECOND, MINUTE, reels).first
+        assertEquals(11 * MINUTE, tr.state.sessionMs)
+        t = tr.run(t + SECOND, 3 * MINUTE, home).first
+        tr.run(t + SECOND, MINUTE, reels)
+        assertEquals(MINUTE, tr.state.sessionMs)
+        assertEquals(12 * MINUTE, tr.state.todayMs)
+    }
+
+    @Test fun `session continues across apps`() {
+        val tr = tracker()
+        val t = tr.run(0, 10 * MINUTE, reels).first
+        tr.run(t, 5 * MINUTE, shorts)
+        assertEquals(15 * MINUTE, tr.state.sessionMs)
+    }
+
+    @Test fun `daily cap blocks even with short sessions`() {
+        val tr = tracker(Limits(dailyCapMs = 15 * MINUTE))
+        var t = 0L
+        repeat(3) {
+            t = tr.run(t, 4 * MINUTE, reels).first
+            t = tr.run(t + SECOND, 10 * MINUTE, home).first + SECOND
+        }
+        val (_, actions) = tr.run(t, 4 * MINUTE, reels)
+        val first = actions.filterIsInstance<Action.Block>().first()
+        assertEquals(BlockReason.DAILY_CAP, first.reason)
+    }
+
+    @Test fun `gaps between events are capped`() {
+        val tr = tracker()
+        tr.update(0, reels)
+        tr.update(5 * MINUTE, reels)
+        assertEquals(10 * SECOND, tr.state.sessionMs)
+    }
+
+    @Test fun `counters reset on a new day`() {
+        val tr = tracker()
+        tr.run(0, 5 * MINUTE, reels)
+        tr.onSwipe()
+        tr.update(24 * 60 * MINUTE + SECOND, home)
+        assertEquals(0, tr.state.todayMs)
+        assertEquals(0, tr.state.swipesToday)
+    }
+
+    @Test fun `swipes are only counted in the feed`() {
+        val tr = tracker()
+        tr.update(0, dms); tr.onSwipe()
+        tr.update(SECOND, reels); tr.onSwipe(); tr.onSwipe()
+        assertEquals(2, tr.state.swipesToday)
+    }
+
+    @Test fun `limits can change live`() {
+        val tr = tracker()
+        val t = tr.run(0, 6 * MINUTE, reels).first
+        tr.limits = Limits(sessionMaxMs = 5 * MINUTE)
+        assertTrue(tr.update(t + SECOND, reels) is Action.Block)
+    }
+}

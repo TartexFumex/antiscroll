@@ -1,0 +1,50 @@
+package app.antiscroll.core
+
+/** Ce que le service voit de l'écran, sans aucun texte ni contenu. */
+data class ScreenSnapshot(
+    val packageName: String?,
+    val viewIds: Set<String> = emptySet(),
+    /** Une vue défilante verticale occupe presque tout l'écran (heuristique de secours). */
+    val fullScreenVerticalPager: Boolean = false,
+)
+
+sealed interface Detection {
+    /** Appli non surveillée (ou désactivée dans les réglages). */
+    data object Ignored : Detection
+
+    /** Appli surveillée, mais pas dans le flux de vidéos courtes (recherche, messages…). */
+    data class OtherScreen(val app: MonitoredApp) : Detection
+
+    /** Dans le flux de vidéos courtes : le temps compte. */
+    data class ShortFeed(val app: MonitoredApp) : Detection
+}
+
+val Detection.app: MonitoredApp?
+    get() = when (this) {
+        Detection.Ignored -> null
+        is Detection.OtherScreen -> app
+        is Detection.ShortFeed -> app
+    }
+
+class FeedDetector(private val rules: DetectionRules = DetectionRules.DEFAULT) {
+
+    fun detect(snapshot: ScreenSnapshot, enabledApps: Set<MonitoredApp>): Detection {
+        val app = MonitoredApp.fromPackage(snapshot.packageName) ?: return Detection.Ignored
+        if (app !in enabledApps) return Detection.Ignored
+        if (app in rules.wholeAppIsFeed) return Detection.ShortFeed(app)
+
+        val ids = rules.feedViewIds[app].orEmpty()
+        if (snapshot.viewIds.any { it in ids }) return Detection.ShortFeed(app)
+        if (snapshot.fullScreenVerticalPager && app in rules.fallbackAllowed) {
+            return Detection.ShortFeed(app)
+        }
+        return Detection.OtherScreen(app)
+    }
+
+    /**
+     * Un défilement vertical d'au moins la moitié de l'écran = on passe à la vidéo suivante.
+     * Les petits défilements (commentaires, description) ne comptent pas.
+     */
+    fun isVideoSwipe(scrollDeltaY: Int, screenHeight: Int): Boolean =
+        screenHeight > 0 && kotlin.math.abs(scrollDeltaY) >= screenHeight / 2
+}

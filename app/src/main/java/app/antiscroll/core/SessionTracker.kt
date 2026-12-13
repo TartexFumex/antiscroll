@@ -1,0 +1,122 @@
+package app.antiscroll.core
+
+import java.time.Instant
+import java.time.ZoneId
+
+sealed interface Action {
+    data object None : Action
+    /** Alerte à 80 % : il reste [remainingMs] avant la pause. */
+    data class Warn(val remainingMs: Long) : Action
+    /** Afficher l'écran de blocage jusqu'à [untilMs]. */
+    data class Block(val untilMs: Long, val reason: BlockReason) : Action
+}
+
+enum class BlockReason { SESSION_LIMIT, DAILY_CAP, COOLDOWN }
+
+data class TrackerState(
+    val sessionMs: Long = 0,
+    val todayMs: Long = 0,
+    val swipesToday: Int = 0,
+    val blocksToday: Int = 0,
+    val blockedUntilMs: Long? = null,
+    val inFeed: Boolean = false,
+)
+
+/**
+ * Compte le temps passé dans les flux de vidéos courtes et décide quand bloquer.
+ * Pur Kotlin, horloge fournie par l'appelant : entièrement testable.
+ *
+ * La session est commune aux applis surveillées (passer d'Instagram à YouTube ne la remet pas
+ * à zéro) et le blocage s'applique à toutes les applis surveillées.
+ */
+class SessionTracker(
+    var limits: Limits = Limits(),
+    private val dayOf: (Long) -> Long = { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() },
+) {
+    /** Écart maximal compté entre deux mises à jour, au cas où des événements manquent. */
+    private val maxStepMs = 10 * Limits.SECOND
+
+    var state = TrackerState()
+        private set
+
+    private var lastTickMs: Long? = null
+    private var lastFeedSeenMs: Long? = null
+    private var warned = false
+    private var day: Long? = null
+
+    fun update(nowMs: Long, detection: Detection): Action {
+        rollDay(nowMs)
+
+        state.blockedUntilMs?.let { until ->
+            if (nowMs < until) {
+                leaveFeed(nowMs)
+                return if (detection.app != null) Action.Block(until, BlockReason.COOLDOWN) else Action.None
+            }
+            state = state.copy(blockedUntilMs = null)
+        }
+
+        if (detection !is Detection.ShortFeed) {
+            leaveFeed(nowMs)
+            return Action.None
+        }
+
+        if (!state.inFeed) {
+            val last = lastFeedSeenMs
+            if (last == null || nowMs - last > limits.graceMs) resetSession()
+            state = state.copy(inFeed = true)
+        } else {
+            val step = (nowMs - (lastTickMs ?: nowMs)).coerceIn(0, maxStepMs)
+            state = state.copy(sessionMs = state.sessionMs + step, todayMs = state.todayMs + step)
+        }
+        lastTickMs = nowMs
+        lastFeedSeenMs = nowMs
+
+        val cap = limits.dailyCapMs
+        val reason = when {
+            cap != null && state.todayMs >= cap -> BlockReason.DAILY_CAP
+            state.sessionMs >= limits.sessionMaxMs -> BlockReason.SESSION_LIMIT
+            else -> null
+        }
+        if (reason != null) {
+            val until = nowMs + limits.cooldownMs
+            state = state.copy(blockedUntilMs = until, blocksToday = state.blocksToday + 1)
+            resetSession()
+            leaveFeed(nowMs)
+            return Action.Block(until, reason)
+        }
+
+        if (limits.warnEnabled && !warned && state.sessionMs >= limits.sessionMaxMs * limits.warnRatio) {
+            warned = true
+            return Action.Warn(limits.sessionMaxMs - state.sessionMs)
+        }
+        return Action.None
+    }
+
+    /** Une vidéo passée dans le flux (pour les stats). */
+    fun onSwipe() {
+        if (state.inFeed) state = state.copy(swipesToday = state.swipesToday + 1)
+    }
+
+    fun remainingBlockMs(nowMs: Long): Long = ((state.blockedUntilMs ?: nowMs) - nowMs).coerceAtLeast(0)
+
+    private fun leaveFeed(nowMs: Long) {
+        if (state.inFeed) {
+            lastFeedSeenMs = nowMs
+            state = state.copy(inFeed = false)
+        }
+        lastTickMs = null
+    }
+
+    private fun resetSession() {
+        state = state.copy(sessionMs = 0)
+        warned = false
+    }
+
+    private fun rollDay(nowMs: Long) {
+        val d = dayOf(nowMs)
+        if (day != null && d != day) {
+            state = state.copy(todayMs = 0, swipesToday = 0, blocksToday = 0)
+        }
+        day = d
+    }
+}
