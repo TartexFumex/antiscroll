@@ -71,10 +71,10 @@ fun MonitoredApp.brandColor(): Color = when (this) {
     MonitoredApp.TIKTOK -> Color(0xFF111111)
 }
 
-fun MonitoredApp.initials(): String = when (this) {
-    MonitoredApp.YOUTUBE -> "YT"
-    MonitoredApp.INSTAGRAM -> "IG"
-    MonitoredApp.TIKTOK -> "TT"
+fun MonitoredApp.logoRes(): Int = when (this) {
+    MonitoredApp.YOUTUBE -> R.drawable.logo_youtube
+    MonitoredApp.INSTAGRAM -> R.drawable.logo_instagram
+    MonitoredApp.TIKTOK -> R.drawable.logo_tiktok
 }
 
 @Composable
