@@ -1,0 +1,129 @@
+package app.antiscroll.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.antiscroll.core.BlockReason
+import app.antiscroll.core.DayStats
+import app.antiscroll.core.Detection
+import app.antiscroll.core.Limits.Companion.MINUTE
+import app.antiscroll.core.MonitoredApp
+import app.antiscroll.core.TrackerState
+import app.antiscroll.data.Settings
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Vérifie que les écrans affichent ce que montrent les maquettes du brief. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class ScreensTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val today = TrackerState(
+        todayMs = 38 * MINUTE,
+        todayByApp = mapOf(MonitoredApp.YOUTUBE to 21 * MINUTE, MonitoredApp.INSTAGRAM to 17 * MINUTE),
+        sessionMs = 8 * MINUTE,
+        day = 100,
+    )
+    private val week = (94L..100L).map { DayStats(it, mapOf(MonitoredApp.YOUTUBE to it * MINUTE / 10), if (it % 3 == 0L) 1 else 0) }
+
+    @Test fun `home shows today total, per feed time and weekly blocks`() {
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                AntiscrollApp(0, {}) { HomeScreen(today, week, Settings(dailyCapMinutes = 60), serviceEnabled = true) {} }
+            }
+        }
+        rule.onNodeWithText("Aujourd'hui").assertIsDisplayed()
+        rule.onNodeWithText("38 min").assertIsDisplayed()
+        rule.onNodeWithText("Plafond du jour : 60 min").assertIsDisplayed()
+        rule.onNodeWithText("Shorts").assertIsDisplayed()
+        rule.onNodeWithText("21 min").assertIsDisplayed()
+        rule.onNodeWithText("Reels").assertIsDisplayed()
+        rule.onNodeWithText("17 min").assertIsDisplayed()
+        rule.onNodeWithText("2 blocages").assertIsDisplayed()
+    }
+
+    @Test fun `home without daily cap shows the current session`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(0, {}) { HomeScreen(today, week, Settings(), true) {} } } }
+        rule.onNodeWithText("Session en cours : 8 min sur 20 min").assertIsDisplayed()
+    }
+
+    @Test fun `home asks to enable the service when it is off`() {
+        var clicked = false
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(0, {}) { HomeScreen(today, week, Settings(), false) { clicked = true } } } }
+        rule.onNodeWithText("Ouvrir les réglages d'accessibilité").performClick()
+        assertEquals(true, clicked)
+    }
+
+    @Test fun `apps screen toggles an app`() {
+        val changes = mutableListOf<Pair<MonitoredApp, Boolean>>()
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                AntiscrollApp(1, {}) {
+                    AppsScreen(Settings(), true, Detection.ShortFeed(MonitoredApp.INSTAGRAM), { a, on -> changes += a to on }, {})
+                }
+            }
+        }
+        rule.onNodeWithText("Reels uniquement").assertIsDisplayed()
+        rule.onNodeWithText("Tout le fil").assertIsDisplayed()
+        rule.onNodeWithText("Service actif").assertIsDisplayed()
+        rule.onNodeWithText("En ce moment : Reels, le temps compte").assertIsDisplayed()
+        rule.onNodeWithTag("toggle-YOUTUBE").assertIsOn()
+        rule.onNodeWithTag("toggle-TIKTOK").assertIsOff().performClick()
+        assertEquals(listOf(MonitoredApp.TIKTOK to true), changes)
+    }
+
+    @Test fun `limits screen changes cooldown with chips`() {
+        var settings = Settings()
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.onNodeWithText("Session max").assertIsDisplayed()
+        rule.onNodeWithText("20 min").assertIsDisplayed()
+        rule.onNodeWithText("aucun").assertIsDisplayed()
+        rule.onNodeWithText("15").performClick()
+        assertEquals(15, settings.cooldownMinutes)
+        rule.onNodeWithTag("warn-toggle").performClick()
+        assertEquals(false, settings.warnEnabled)
+    }
+
+    @Test fun `tabs switch screens`() {
+        var tab = 0
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(tab, { tab = it }) {} } }
+        rule.onNodeWithText("Limites").performClick()
+        assertEquals(2, tab)
+    }
+
+    @Test fun `block screen shows countdown and locked app`() {
+        var home = false
+        val now = 1_000_000L
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                BlockScreen(now + 5 * MINUTE, BlockReason.SESSION_LIMIT, MonitoredApp.INSTAGRAM, 20 * MINUTE, { home = true }, clock = { now })
+            }
+        }
+        rule.onNodeWithText("Pause.\n20 min de Reels aujourd'hui.").assertIsDisplayed()
+        rule.onNodeWithText("5:00").assertIsDisplayed()
+        rule.onNodeWithText("Instagram reste verrouillé jusqu'à la fin du compte à rebours.").assertIsDisplayed()
+        rule.onNodeWithText("Retour à l'accueil").performClick()
+        assertEquals(true, home)
+    }
+
+    @Test fun `block screen after countdown`() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            AntiscrollTheme(dark = true) {
+                BlockScreen(0, BlockReason.COOLDOWN, MonitoredApp.YOUTUBE, 0, {}, clock = { 10 })
+            }
+        }
+        rule.onNodeWithText("0:00").assertIsDisplayed()
+        rule.onNodeWithText("Pause terminée. Tu peux reprendre, ou faire autre chose.").assertIsDisplayed()
+    }
+}

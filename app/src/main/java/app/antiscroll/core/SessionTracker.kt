@@ -6,9 +6,9 @@ import java.time.ZoneId
 sealed interface Action {
     data object None : Action
     /** Alerte à 80 % : il reste [remainingMs] avant la pause. */
-    data class Warn(val remainingMs: Long) : Action
+    data class Warn(val remainingMs: Long, val app: MonitoredApp) : Action
     /** Afficher l'écran de blocage jusqu'à [untilMs]. */
-    data class Block(val untilMs: Long, val reason: BlockReason) : Action
+    data class Block(val untilMs: Long, val reason: BlockReason, val app: MonitoredApp) : Action
 }
 
 enum class BlockReason { SESSION_LIMIT, DAILY_CAP, COOLDOWN }
@@ -16,11 +16,16 @@ enum class BlockReason { SESSION_LIMIT, DAILY_CAP, COOLDOWN }
 data class TrackerState(
     val sessionMs: Long = 0,
     val todayMs: Long = 0,
+    val todayByApp: Map<MonitoredApp, Long> = emptyMap(),
     val swipesToday: Int = 0,
     val blocksToday: Int = 0,
     val blockedUntilMs: Long? = null,
     val inFeed: Boolean = false,
-)
+    /** Jour (epochDay) auquel se rapportent les compteurs « today ». */
+    val day: Long? = null,
+) {
+    fun toDayStats(): DayStats? = day?.let { DayStats(it, todayByApp, blocksToday) }
+}
 
 /**
  * Compte le temps passé dans les flux de vidéos courtes et décide quand bloquer.
@@ -44,13 +49,25 @@ class SessionTracker(
     private var warned = false
     private var day: Long? = null
 
+    /** Reprend les compteurs du jour après un redémarrage du service. */
+    fun restore(stats: DayStats, nowMs: Long) {
+        if (stats.epochDay != dayOf(nowMs)) return
+        day = stats.epochDay
+        state = state.copy(
+            todayMs = stats.totalMs,
+            todayByApp = stats.byApp,
+            blocksToday = stats.blocks,
+            day = stats.epochDay,
+        )
+    }
+
     fun update(nowMs: Long, detection: Detection): Action {
         rollDay(nowMs)
 
         state.blockedUntilMs?.let { until ->
             if (nowMs < until) {
                 leaveFeed(nowMs)
-                return if (detection.app != null) Action.Block(until, BlockReason.COOLDOWN) else Action.None
+                return detection.app?.let { Action.Block(until, BlockReason.COOLDOWN, it) } ?: Action.None
             }
             state = state.copy(blockedUntilMs = null)
         }
@@ -66,7 +83,12 @@ class SessionTracker(
             state = state.copy(inFeed = true)
         } else {
             val step = (nowMs - (lastTickMs ?: nowMs)).coerceIn(0, maxStepMs)
-            state = state.copy(sessionMs = state.sessionMs + step, todayMs = state.todayMs + step)
+            val app = detection.app
+            state = state.copy(
+                sessionMs = state.sessionMs + step,
+                todayMs = state.todayMs + step,
+                todayByApp = state.todayByApp + (app to (state.todayByApp[app] ?: 0L) + step),
+            )
         }
         lastTickMs = nowMs
         lastFeedSeenMs = nowMs
@@ -82,12 +104,12 @@ class SessionTracker(
             state = state.copy(blockedUntilMs = until, blocksToday = state.blocksToday + 1)
             resetSession()
             leaveFeed(nowMs)
-            return Action.Block(until, reason)
+            return Action.Block(until, reason, detection.app)
         }
 
         if (limits.warnEnabled && !warned && state.sessionMs >= limits.sessionMaxMs * limits.warnRatio) {
             warned = true
-            return Action.Warn(limits.sessionMaxMs - state.sessionMs)
+            return Action.Warn(limits.sessionMaxMs - state.sessionMs, detection.app)
         }
         return Action.None
     }
@@ -115,8 +137,9 @@ class SessionTracker(
     private fun rollDay(nowMs: Long) {
         val d = dayOf(nowMs)
         if (day != null && d != day) {
-            state = state.copy(todayMs = 0, swipesToday = 0, blocksToday = 0)
+            state = state.copy(todayMs = 0, todayByApp = emptyMap(), swipesToday = 0, blocksToday = 0)
         }
         day = d
+        if (state.day != d) state = state.copy(day = d)
     }
 }

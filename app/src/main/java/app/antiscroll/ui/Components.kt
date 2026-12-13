@@ -1,0 +1,139 @@
+package app.antiscroll.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.antiscroll.core.MonitoredApp
+
+private val CardShape = RoundedCornerShape(18.dp)
+
+@Composable
+fun ScreenTitle(text: String) {
+    Text(text, color = LocalPalette.current.ink, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
+        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+}
+
+@Composable
+fun AsCard(
+    modifier: Modifier = Modifier,
+    color: Color = LocalPalette.current.card,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier.fillMaxWidth().clip(CardShape).background(color).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun SmallText(text: String, color: Color = LocalPalette.current.muted, size: TextUnit = 13.sp) =
+    Text(text, color = color, fontSize = size)
+
+@Composable
+fun AppIcon(app: MonitoredApp, size: Dp = 40.dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(app.brandColor()),
+        contentAlignment = Alignment.Center,
+    ) { Text(app.initials(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = (size.value * 0.38f).sp) }
+}
+
+@Composable
+fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Box(modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.track)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Red))
+    }
+}
+
+@Composable
+fun RedSwitch(checked: Boolean, onChange: (Boolean) -> Unit, tag: String) {
+    Switch(
+        checked = checked, onCheckedChange = onChange, modifier = Modifier.testTag(tag),
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = Red, checkedThumbColor = Color.White, checkedBorderColor = Red,
+            uncheckedTrackColor = Color(0xFFC9CCD3), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color(0xFFC9CCD3),
+        ),
+    )
+}
+
+@Composable
+fun RedSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, tag: String, onChange: (Float) -> Unit) {
+    Slider(
+        value = value, onValueChange = onChange, valueRange = range, steps = steps, modifier = Modifier.testTag(tag),
+        colors = SliderDefaults.colors(
+            thumbColor = Color.White, activeTrackColor = Red, inactiveTrackColor = LocalPalette.current.track,
+            activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+        ),
+    )
+}
+
+@Composable
+fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        Modifier.clip(RoundedCornerShape(50)).background(if (selected) p.chipOn else p.chip)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    ) { Text(label, color = if (selected) p.chipOnText else p.ink, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+fun LabelValueRow(label: String, value: String, extra: @Composable RowScope.() -> Unit = {}) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = p.ink, modifier = Modifier.weight(1f), fontSize = 16.sp)
+        Text(value, color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+        extra()
+    }
+}
+
+@Composable
+fun BottomTabs(selected: Int, onSelect: (Int) -> Unit) {
+    val p = LocalPalette.current
+    Column {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.divider))
+        Row(Modifier.fillMaxWidth().background(p.background).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceAround) {
+            TABS.forEachIndexed { i, label ->
+                val on = i == selected
+                Text(
+                    label,
+                    color = if (on) Red else p.muted,
+                    fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Tab) { onSelect(i) }
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+val TABS = listOf("Accueil", "Apps", "Limites")

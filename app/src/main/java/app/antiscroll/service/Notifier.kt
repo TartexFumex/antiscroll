@@ -10,7 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.antiscroll.R
-import app.antiscroll.core.formatMinutes
+import app.antiscroll.core.warningText
 
 class Notifier(private val context: Context) {
     private val channelId = "alerts"
@@ -22,14 +22,15 @@ class Notifier(private val context: Context) {
         }
     }
 
-    fun warn(remainingMs: Long) {
+    fun warn(remainingMs: Long, app: app.antiscroll.core.MonitoredApp) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
         val n = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat)
+            .setColor(0xFFE6261F.toInt())
             .setContentTitle("Antiscroll")
-            .setContentText("Plus que ${formatMinutes(remainingMs + 59_999)} de vidéos courtes avant la pause.")
+            .setContentText(warningText(remainingMs, app))
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(context).notify(1, n)

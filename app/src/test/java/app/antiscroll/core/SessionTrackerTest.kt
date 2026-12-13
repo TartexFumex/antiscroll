@@ -42,6 +42,7 @@ class SessionTrackerTest {
         val warns = actions.filterIsInstance<Action.Warn>()
         assertEquals(1, warns.size)
         assertEquals(4 * MINUTE, warns.single().remainingMs)
+        assertEquals(MonitoredApp.INSTAGRAM, warns.single().app)
     }
 
     @Test fun `no warning when disabled`() {
@@ -54,6 +55,7 @@ class SessionTrackerTest {
         val (_, actions) = tr.run(0, 20 * MINUTE, reels)
         val block = actions.last() as Action.Block
         assertEquals(BlockReason.SESSION_LIMIT, block.reason)
+        assertEquals(MonitoredApp.INSTAGRAM, block.app)
         assertEquals(20 * MINUTE + 5 * MINUTE, block.untilMs)
         assertEquals(1, tr.state.blocksToday)
         assertEquals(0, tr.state.sessionMs)
@@ -63,8 +65,8 @@ class SessionTrackerTest {
         val tr = tracker()
         tr.run(0, 20 * MINUTE, reels)
         val t = 22 * MINUTE
-        assertEquals(Action.Block(25 * MINUTE, BlockReason.COOLDOWN), tr.update(t, dms))
-        assertEquals(Action.Block(25 * MINUTE, BlockReason.COOLDOWN), tr.update(t + SECOND, shorts))
+        assertEquals(Action.Block(25 * MINUTE, BlockReason.COOLDOWN, MonitoredApp.INSTAGRAM), tr.update(t, dms))
+        assertEquals(Action.Block(25 * MINUTE, BlockReason.COOLDOWN, MonitoredApp.YOUTUBE), tr.update(t + SECOND, shorts))
         assertEquals(Action.None, tr.update(t + 2 * SECOND, home))
     }
 
@@ -129,6 +131,30 @@ class SessionTrackerTest {
         tr.update(0, dms); tr.onSwipe()
         tr.update(SECOND, reels); tr.onSwipe(); tr.onSwipe()
         assertEquals(2, tr.state.swipesToday)
+    }
+
+    @Test fun `time is split per app`() {
+        val tr = tracker()
+        val t = tr.run(0, 3 * MINUTE, reels).first
+        tr.run(t + SECOND, 2 * MINUTE, shorts)
+        assertEquals(3 * MINUTE, tr.state.todayByApp[MonitoredApp.INSTAGRAM])
+        assertEquals(2 * MINUTE, tr.state.todayByApp[MonitoredApp.YOUTUBE])
+        assertEquals(5 * MINUTE, tr.state.todayMs)
+    }
+
+    @Test fun `restore resumes today's counters after a restart`() {
+        val tr = tracker()
+        tr.restore(DayStats(0, mapOf(MonitoredApp.YOUTUBE to 7 * MINUTE), blocks = 2), nowMs = 10 * MINUTE)
+        tr.run(10 * MINUTE, MINUTE, shorts)
+        assertEquals(8 * MINUTE, tr.state.todayByApp[MonitoredApp.YOUTUBE])
+        assertEquals(2, tr.state.blocksToday)
+        assertEquals(DayStats(0, mapOf(MonitoredApp.YOUTUBE to 8 * MINUTE), 2), tr.state.toDayStats())
+    }
+
+    @Test fun `restore ignores another day`() {
+        val tr = tracker()
+        tr.restore(DayStats(5, mapOf(MonitoredApp.YOUTUBE to 7 * MINUTE)), nowMs = 0)
+        assertEquals(0, tr.state.todayMs)
     }
 
     @Test fun `limits can change live`() {
