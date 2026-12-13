@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -105,6 +106,27 @@ class ScreensTest {
     @Test fun `dark theme renders the home screen`() {
         rule.setContent { AntiscrollTheme(dark = true) { AntiscrollApp(0, {}) { HomeScreen(today, week, Settings(), true) {} } } }
         rule.onNodeWithText("38 min").assertIsDisplayed()
+    }
+
+    @Test fun `apps show their logos`() {
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                AntiscrollApp(1, {}) { AppsScreen(Settings(), true, Detection.Ignored, { _, _ -> }, {}) }
+            }
+        }
+        MonitoredApp.entries.forEach { rule.onNodeWithContentDescription("Logo ${it.label}").assertExists() }
+    }
+
+    @Test fun `home rows show logos of watched apps`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(0, {}) { HomeScreen(today, week, Settings(), true) {} } } }
+        rule.onNodeWithTag("logo-YOUTUBE").assertIsDisplayed()
+        rule.onNodeWithTag("logo-INSTAGRAM").assertIsDisplayed()
+    }
+
+    @Test fun `bottom menu has an icon per tab`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(0, {}) {} } }
+        TABS.indices.forEach { rule.onNodeWithTag("tab-icon-$it").assertIsDisplayed() }
+        rule.onNodeWithText("Accueil").assertIsDisplayed()
     }
 
     @Test fun `tabs switch screens`() {
