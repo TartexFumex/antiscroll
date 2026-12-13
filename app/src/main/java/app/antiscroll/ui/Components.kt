@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -58,12 +60,20 @@ fun AsCard(
 fun SmallText(text: String, color: Color = LocalPalette.current.muted, size: TextUnit = 13.sp) =
     Text(text, color = color, fontSize = size)
 
+/** Petit logo de l'appli, blanc sur sa couleur de marque. */
 @Composable
 fun AppIcon(app: MonitoredApp, size: Dp = 40.dp) {
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(app.brandColor()),
         contentAlignment = Alignment.Center,
-    ) { Text(app.initials(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = (size.value * 0.38f).sp) }
+    ) {
+        Icon(
+            painterResource(app.logoRes()),
+            contentDescription = "Logo ${app.label}",
+            tint = Color.White,
+            modifier = Modifier.size(size * 0.56f).testTag("logo-${app.name}"),
+        )
+    }
 }
 
 @Composable
@@ -123,18 +133,31 @@ fun BottomTabs(selected: Int, onSelect: (Int) -> Unit) {
     Column {
         Box(Modifier.fillMaxWidth().height(1.dp).background(p.divider))
         Row(Modifier.fillMaxWidth().background(p.background).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceAround) {
-            TABS.forEachIndexed { i, label ->
+            TABS.forEachIndexed { i, (label, icon) ->
                 val on = i == selected
-                Text(
-                    label,
-                    color = if (on) p.accent else p.muted,
-                    fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Tab) { onSelect(i) }
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                )
+                val color = if (on) p.accent else p.muted
+                Column(
+                    Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Tab) { onSelect(i) }
+                        .padding(horizontal = 18.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50)).background(if (on) p.accentSoft else Color.Transparent)
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    ) {
+                        Icon(painterResource(icon), contentDescription = null, tint = color,
+                            modifier = Modifier.size(22.dp).testTag("tab-icon-$i"))
+                    }
+                    Text(label, color = color, fontSize = 12.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold)
+                }
             }
         }
     }
 }
 
-val TABS = listOf("Accueil", "Apps", "Limites")
+val TABS = listOf(
+    "Accueil" to app.antiscroll.R.drawable.ic_nav_home,
+    "Apps" to app.antiscroll.R.drawable.ic_nav_apps,
+    "Limites" to app.antiscroll.R.drawable.ic_nav_limits,
+)
