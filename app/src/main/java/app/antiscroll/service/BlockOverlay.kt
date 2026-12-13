@@ -15,6 +15,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.antiscroll.core.BlockReason
+import app.antiscroll.core.MonitoredApp
 import app.antiscroll.ui.BlockScreen
 
 /** Fenêtre plein écran affichée par le service d'accessibilité, par-dessus l'appli bloquée. */
@@ -26,7 +27,7 @@ class BlockOverlay(private val service: AccessibilityService) {
 
     val isShowing get() = root != null
 
-    fun show(untilMs: Long, reason: BlockReason, todayMinutes: Long) {
+    fun show(untilMs: Long, reason: BlockReason, app: MonitoredApp, todayMs: Long) {
         if (root != null && shownUntil == untilMs) return
         hide()
         shownUntil = untilMs
@@ -43,7 +44,7 @@ class BlockOverlay(private val service: AccessibilityService) {
         frame.setViewTreeLifecycleOwner(o)
         frame.setViewTreeSavedStateRegistryOwner(o)
         frame.addView(ComposeView(service).apply {
-            setContent { BlockScreen(untilMs = untilMs, reason = reason, todayMinutes = todayMinutes, onHome = ::goHome) }
+            setContent { BlockScreen(untilMs = untilMs, reason = reason, app = app, todayMs = todayMs, onHome = ::goHome) }
         })
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
