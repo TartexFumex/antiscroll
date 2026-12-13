@@ -28,7 +28,7 @@ class Notifier(private val context: Context) {
         ) return
         val n = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat)
-            .setColor(0xFFE6261F.toInt())
+            .setColor(0xFF0F6E6E.toInt())
             .setContentTitle("Antiscroll")
             .setContentText(warningText(remainingMs, app))
             .setAutoCancel(true)

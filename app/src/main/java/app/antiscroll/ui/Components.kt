@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.antiscroll.core.MonitoredApp
 
-private val CardShape = RoundedCornerShape(18.dp)
+private val CardShape = RoundedCornerShape(22.dp)
 
 @Composable
 fun ScreenTitle(text: String) {
@@ -70,27 +70,28 @@ fun AppIcon(app: MonitoredApp, size: Dp = 40.dp) {
 fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     Box(modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.track)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Red))
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(p.accent))
     }
 }
 
 @Composable
-fun RedSwitch(checked: Boolean, onChange: (Boolean) -> Unit, tag: String) {
+fun AccentSwitch(checked: Boolean, onChange: (Boolean) -> Unit, tag: String) {
+    val p = LocalPalette.current
     Switch(
         checked = checked, onCheckedChange = onChange, modifier = Modifier.testTag(tag),
         colors = SwitchDefaults.colors(
-            checkedTrackColor = Red, checkedThumbColor = Color.White, checkedBorderColor = Red,
-            uncheckedTrackColor = Color(0xFFC9CCD3), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color(0xFFC9CCD3),
+            checkedTrackColor = p.accent, checkedThumbColor = Color.White, checkedBorderColor = p.accent,
+            uncheckedTrackColor = p.track, uncheckedThumbColor = Color.White, uncheckedBorderColor = p.track,
         ),
     )
 }
 
 @Composable
-fun RedSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, tag: String, onChange: (Float) -> Unit) {
+fun AccentSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, tag: String, onChange: (Float) -> Unit) {
     Slider(
         value = value, onValueChange = onChange, valueRange = range, steps = steps, modifier = Modifier.testTag(tag),
         colors = SliderDefaults.colors(
-            thumbColor = Color.White, activeTrackColor = Red, inactiveTrackColor = LocalPalette.current.track,
+            thumbColor = Color.White, activeTrackColor = LocalPalette.current.accent, inactiveTrackColor = LocalPalette.current.track,
             activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
         ),
     )
@@ -126,7 +127,7 @@ fun BottomTabs(selected: Int, onSelect: (Int) -> Unit) {
                 val on = i == selected
                 Text(
                     label,
-                    color = if (on) Red else p.muted,
+                    color = if (on) p.accent else p.muted,
                     fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Tab) { onSelect(i) }
                         .padding(horizontal = 20.dp, vertical = 12.dp),

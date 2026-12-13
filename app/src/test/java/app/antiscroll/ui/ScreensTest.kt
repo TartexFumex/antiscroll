@@ -3,6 +3,8 @@ package app.antiscroll.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -94,6 +96,17 @@ class ScreensTest {
         assertEquals(false, settings.warnEnabled)
     }
 
+    @Test fun `block titles follow the reason`() {
+        assertEquals("Respire.", blockTitle(BlockReason.SESSION_LIMIT))
+        assertEquals("Toujours en pause.", blockTitle(BlockReason.COOLDOWN))
+        assertEquals("Plafond du jour atteint.", blockTitle(BlockReason.DAILY_CAP))
+    }
+
+    @Test fun `dark theme renders the home screen`() {
+        rule.setContent { AntiscrollTheme(dark = true) { AntiscrollApp(0, {}) { HomeScreen(today, week, Settings(), true) {} } } }
+        rule.onNodeWithText("38 min").assertIsDisplayed()
+    }
+
     @Test fun `tabs switch screens`() {
         var tab = 0
         rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(tab, { tab = it }) {} } }
@@ -110,7 +123,9 @@ class ScreensTest {
                 BlockScreen(now + 5 * MINUTE, BlockReason.SESSION_LIMIT, MonitoredApp.INSTAGRAM, 20 * MINUTE, { home = true }, clock = { now })
             }
         }
-        rule.onNodeWithText("Pause.\n20 min de Reels aujourd'hui.").assertIsDisplayed()
+        rule.onNodeWithText("Respire.").assertIsDisplayed()
+        rule.onNodeWithText("20 min de Reels aujourd'hui.").assertIsDisplayed()
+        rule.onNodeWithText("inspire… expire…").assertIsDisplayed()
         rule.onNodeWithText("5:00").assertIsDisplayed()
         rule.onNodeWithText("Instagram reste verrouillé jusqu'à la fin du compte à rebours.").assertIsDisplayed()
         rule.onNodeWithText("Retour à l'accueil").performClick()
@@ -124,7 +139,9 @@ class ScreensTest {
                 BlockScreen(0, BlockReason.COOLDOWN, MonitoredApp.YOUTUBE, 0, {}, clock = { 10 })
             }
         }
+        rule.onNodeWithText("Toujours en pause.").assertIsDisplayed()
         rule.onNodeWithText("0:00").assertIsDisplayed()
+        rule.onAllNodesWithText("inspire… expire…").assertCountEquals(0)
         rule.onNodeWithText("Pause terminée. Tu peux reprendre, ou faire autre chose.").assertIsDisplayed()
     }
 }

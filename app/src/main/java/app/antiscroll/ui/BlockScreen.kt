@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -39,10 +38,10 @@ import kotlinx.coroutines.delay
 fun blockTitle(reason: BlockReason) = when (reason) {
     BlockReason.DAILY_CAP -> "Plafond du jour atteint."
     BlockReason.COOLDOWN -> "Toujours en pause."
-    BlockReason.SESSION_LIMIT -> "Pause."
+    BlockReason.SESSION_LIMIT -> "Respire."
 }
 
-/** Écran de blocage, comme la maquette du brief. [clock] est injectable pour les tests. */
+/** Écran de blocage du design Calme. [clock] est injectable pour les tests. */
 @Composable
 fun BlockScreen(
     untilMs: Long,
@@ -60,35 +59,40 @@ fun BlockScreen(
     val left = (untilMs - now).coerceAtLeast(0)
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xFF2B1110), Color(0xFF0C0D10)), radius = 1800f))
-            .padding(horizontal = 28.dp, vertical = 40.dp),
+            .background(BlockColors.background)
+            .padding(horizontal = 28.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("Antiscroll", color = Color.White.copy(alpha = .7f), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-        Text(
-            blockTitle(reason) + "\n" + blockSubtitle(todayMs, app),
-            color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center, lineHeight = 32.sp,
-        )
-        Box(Modifier.size(230.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = 16.dp.toPx()
-                drawArc(Color(0xFF2C2F36), 0f, 360f, false, style = Stroke(w))
-                drawArc(Red, -90f, 360f * left / total, false, style = Stroke(w, cap = StrokeCap.Round))
-            }
-            Text(formatCountdown(left), color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Antiscroll", color = BlockColors.ink.copy(alpha = .7f), fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = Manrope)
+            Text(blockTitle(reason), color = BlockColors.ink, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, textAlign = TextAlign.Center)
+            Text(blockSubtitle(todayMs, app), color = BlockColors.ink.copy(alpha = .85f), fontSize = 16.sp, fontFamily = Manrope, textAlign = TextAlign.Center)
         }
-        Text(
-            if (left > 0) "${app.label} reste verrouillé jusqu'à la fin du compte à rebours."
-            else "Pause terminée. Tu peux reprendre, ou faire autre chose.",
-            color = Color.White.copy(alpha = .8f), textAlign = TextAlign.Center, fontSize = 15.sp,
-        )
-        Button(
-            onClick = onHome,
-            modifier = Modifier.fillMaxWidth().height(58.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF111111)),
-        ) { Text("Retour à l'accueil", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp) }
+        Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = 14.dp.toPx()
+                drawArc(BlockColors.track, 0f, 360f, false, style = Stroke(w))
+                drawArc(BlockColors.ring, -90f, 360f * left / total, false, style = Stroke(w, cap = StrokeCap.Round))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(formatCountdown(left), color = BlockColors.ink, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope)
+                if (left > 0) Text("inspire… expire…", color = BlockColors.ink.copy(alpha = .75f), fontSize = 13.sp, fontFamily = Manrope)
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(
+                if (left > 0) "${app.label} reste verrouillé jusqu'à la fin du compte à rebours."
+                else "Pause terminée. Tu peux reprendre, ou faire autre chose.",
+                color = BlockColors.ink.copy(alpha = .8f), textAlign = TextAlign.Center, fontSize = 14.sp, fontFamily = Manrope,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = onHome,
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = BlockColors.button, contentColor = BlockColors.buttonText),
+            ) { Text("Retour à l'accueil", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, fontFamily = Manrope) }
+        }
     }
 }

@@ -98,7 +98,7 @@ fun WeekBars(week: List<DayStats>) {
                     Box(
                         Modifier.fillMaxWidth().fillMaxHeight(f)
                             .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
-                            .background(if (d.blocks > 0) Red else p.bar),
+                            .background(if (d.blocks > 0) p.accent else p.track),
                     )
                 }
                 val dow = java.time.LocalDate.ofEpochDay(d.epochDay).dayOfWeek.value - 1
@@ -111,13 +111,13 @@ fun WeekBars(week: List<DayStats>) {
 @Composable
 fun EnableServiceCard(onEnableService: () -> Unit) {
     val p = LocalPalette.current
-    AsCard(color = p.alertCard) {
+    AsCard(color = p.accentSoft) {
         Text("Active le service Antiscroll", color = p.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         SmallText("Il lit seulement le nom de l'appli ouverte et les identifiants techniques des écrans, jamais leur contenu. Rien ne quitte le téléphone.")
         SmallText("Si Android affiche « paramètre restreint » : Réglages › Applis › Antiscroll › ⋮ › Autoriser les paramètres restreints.", size = 12.sp)
         Button(
             onClick = onEnableService, shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
             modifier = Modifier.padding(top = 4.dp),
         ) { Text("Ouvrir les réglages d'accessibilité", fontWeight = FontWeight.Bold) }
     }
@@ -143,12 +143,12 @@ fun AppsScreen(
                     Text(app.label, color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     SmallText(app.scopeLabel)
                 }
-                RedSwitch(app in settings.enabledApps, { onToggle(app, it) }, tag = "toggle-${app.name}")
+                AccentSwitch(app in settings.enabledApps, { onToggle(app, it) }, tag = "toggle-${app.name}")
             }
         }
     }
     if (serviceEnabled) {
-        AsCard(color = p.alertCard) {
+        AsCard(color = p.accentSoft) {
             Text("Service actif", color = p.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             SmallText("Accessibilité activée · aucune donnée envoyée")
             SmallText(detectionLabel(detection), color = p.ink)
@@ -171,7 +171,7 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
     ScreenTitle("Limites")
     AsCard {
         LabelValueRow("Session max", "${settings.sessionMinutes} min")
-        RedSlider(settings.sessionMinutes.toFloat(), 5f..60f, steps = 10, tag = "session-slider") { v ->
+        AccentSlider(settings.sessionMinutes.toFloat(), 5f..60f, steps = 10, tag = "session-slider") { v ->
             onChange { it.copy(sessionMinutes = v.toInt()) }
         }
     }
@@ -185,14 +185,14 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
     }
     AsCard {
         LabelValueRow("Plafond quotidien", if (settings.dailyCapMinutes == 0) "aucun" else "${settings.dailyCapMinutes} min")
-        RedSlider(settings.dailyCapMinutes.toFloat(), 0f..180f, steps = 11, tag = "daily-slider") { v ->
+        AccentSlider(settings.dailyCapMinutes.toFloat(), 0f..180f, steps = 11, tag = "daily-slider") { v ->
             onChange { it.copy(dailyCapMinutes = v.toInt()) }
         }
     }
     AsCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Alerte à 80 %", color = LocalPalette.current.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            RedSwitch(settings.warnEnabled, { c -> onChange { it.copy(warnEnabled = c) } }, tag = "warn-toggle")
+            AccentSwitch(settings.warnEnabled, { c -> onChange { it.copy(warnEnabled = c) } }, tag = "warn-toggle")
         }
     }
 }
