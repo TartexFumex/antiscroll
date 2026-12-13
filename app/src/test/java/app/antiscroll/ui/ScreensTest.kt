@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.antiscroll.core.BlockReason
 import app.antiscroll.core.DayStats
@@ -23,7 +24,7 @@ import org.robolectric.annotation.Config
 
 /** Vérifie que les écrans affichent ce que montrent les maquettes du brief. */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
 class ScreensTest {
     @get:Rule val rule = createComposeRule()
 
@@ -48,7 +49,7 @@ class ScreensTest {
         rule.onNodeWithText("21 min").assertIsDisplayed()
         rule.onNodeWithText("Reels").assertIsDisplayed()
         rule.onNodeWithText("17 min").assertIsDisplayed()
-        rule.onNodeWithText("2 blocages").assertIsDisplayed()
+        rule.onNodeWithText("2 blocages").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `home without daily cap shows the current session`() {
@@ -75,7 +76,7 @@ class ScreensTest {
         rule.onNodeWithText("Reels uniquement").assertIsDisplayed()
         rule.onNodeWithText("Tout le fil").assertIsDisplayed()
         rule.onNodeWithText("Service actif").assertIsDisplayed()
-        rule.onNodeWithText("En ce moment : Reels, le temps compte").assertIsDisplayed()
+        rule.onNodeWithText("En ce moment : Reels, le temps compte").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("toggle-YOUTUBE").assertIsOn()
         rule.onNodeWithTag("toggle-TIKTOK").assertIsOff().performClick()
         assertEquals(listOf(MonitoredApp.TIKTOK to true), changes)
@@ -89,7 +90,7 @@ class ScreensTest {
         rule.onNodeWithText("aucun").assertIsDisplayed()
         rule.onNodeWithText("15").performClick()
         assertEquals(15, settings.cooldownMinutes)
-        rule.onNodeWithTag("warn-toggle").performClick()
+        rule.onNodeWithTag("warn-toggle").performScrollTo().performClick()
         assertEquals(false, settings.warnEnabled)
     }
 

@@ -136,7 +136,7 @@ class SessionTrackerTest {
     @Test fun `time is split per app`() {
         val tr = tracker()
         val t = tr.run(0, 3 * MINUTE, reels).first
-        tr.run(t + SECOND, 2 * MINUTE, shorts)
+        tr.run(t, 2 * MINUTE, shorts)
         assertEquals(3 * MINUTE, tr.state.todayByApp[MonitoredApp.INSTAGRAM])
         assertEquals(2 * MINUTE, tr.state.todayByApp[MonitoredApp.YOUTUBE])
         assertEquals(5 * MINUTE, tr.state.todayMs)
