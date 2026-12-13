@@ -16,3 +16,14 @@ class FormatTest {
         assertEquals("0 min", formatMinutes(-1))
     }
 }
+
+class MessagesTest {
+    @Test fun `warning names the feed`() {
+        assertEquals("Plus que 4 min de Reels avant la pause.", warningText(4 * 60_000, MonitoredApp.INSTAGRAM))
+        assertEquals("Plus que 1 min de Shorts avant la pause.", warningText(10_000, MonitoredApp.YOUTUBE))
+    }
+
+    @Test fun `block subtitle names the feed`() {
+        assertEquals("20 min de Reels aujourd'hui.", blockSubtitle(20 * 60_000, MonitoredApp.INSTAGRAM))
+    }
+}

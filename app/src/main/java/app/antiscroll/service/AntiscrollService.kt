@@ -14,6 +14,8 @@ import app.antiscroll.core.ScreenSnapshot
 import app.antiscroll.core.SessionTracker
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
+import app.antiscroll.data.StatsRepository
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,11 +37,25 @@ class AntiscrollService : AccessibilityService() {
     private var settings = Settings()
     private var current: Detection = Detection.Ignored
     private var lastScanAt = 0L
+    private lateinit var stats: StatsRepository
+    private var lastSaved: app.antiscroll.core.DayStats? = null
 
     override fun onServiceConnected() {
         overlay = BlockOverlay(this)
         notifier = Notifier(this)
+        stats = StatsRepository(applicationContext)
         LiveStatus.set { it.copy(serviceRunning = true) }
+        scope.launch {
+            stats.day(LocalDate.now().toEpochDay())?.let { tracker.restore(it, now()) }
+            LiveStatus.set { it.copy(tracker = tracker.state) }
+        }
+        // Sauvegarde régulière des stats du jour (seulement si elles ont changé).
+        scope.launch {
+            while (true) {
+                delay(30 * Limits.SECOND)
+                persist()
+            }
+        }
         scope.launch {
             SettingsRepository(applicationContext).settings.collect {
                 settings = it
@@ -112,14 +128,25 @@ class AntiscrollService : AccessibilityService() {
     private fun apply(action: Action) {
         when (action) {
             Action.None -> if (overlay.isShowing && tracker.state.blockedUntilMs == null) overlay.hide()
-            is Action.Warn -> notifier.warn(action.remainingMs)
-            is Action.Block -> overlay.show(
-                untilMs = action.untilMs,
-                reason = action.reason,
-                todayMinutes = tracker.state.todayMs / Limits.MINUTE,
-            )
+            is Action.Warn -> notifier.warn(action.remainingMs, action.app)
+            is Action.Block -> {
+                overlay.show(
+                    untilMs = action.untilMs,
+                    reason = action.reason,
+                    app = action.app,
+                    todayMs = tracker.state.todayByApp[action.app] ?: 0L,
+                )
+                scope.launch { persist() }
+            }
         }
         LiveStatus.set { it.copy(tracker = tracker.state) }
+    }
+
+    private suspend fun persist() {
+        val d = tracker.state.toDayStats() ?: return
+        if (d == lastSaved) return
+        stats.save(d)
+        lastSaved = d
     }
 
     private fun screenHeight() = resources.displayMetrics.heightPixels

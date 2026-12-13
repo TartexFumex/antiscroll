@@ -8,3 +8,13 @@ fun formatCountdown(ms: Long): String {
 
 /** 2 280 000 ms -> "38 min" ; < 1 min -> "0 min" */
 fun formatMinutes(ms: Long): String = "${ms.coerceAtLeast(0) / Limits.MINUTE} min"
+
+/** Texte de l'alerte à 80 % : « Plus que 4 min de Reels avant la pause. » */
+fun warningText(remainingMs: Long, app: MonitoredApp): String {
+    val min = ((remainingMs.coerceAtLeast(0) + Limits.MINUTE - 1) / Limits.MINUTE).coerceAtLeast(1)
+    return "Plus que $min min de ${app.feedLabel} avant la pause."
+}
+
+/** Titre de l'écran de blocage : « 20 min de Reels aujourd'hui. » */
+fun blockSubtitle(todayMs: Long, app: MonitoredApp): String =
+    "${formatMinutes(todayMs)} de ${app.feedLabel} aujourd'hui."

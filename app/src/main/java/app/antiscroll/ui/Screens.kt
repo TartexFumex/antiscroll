@@ -1,0 +1,218 @@
+package app.antiscroll.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.antiscroll.core.DayStats
+import app.antiscroll.core.Detection
+import app.antiscroll.core.Limits
+import app.antiscroll.core.MonitoredApp
+import app.antiscroll.core.TrackerState
+import app.antiscroll.core.formatMinutes
+import app.antiscroll.data.Settings
+
+/* ---------- Accueil ---------- */
+
+@Composable
+fun HomeScreen(
+    today: TrackerState,
+    week: List<DayStats>,
+    settings: Settings,
+    serviceEnabled: Boolean,
+    onEnableService: () -> Unit,
+) {
+    val p = LocalPalette.current
+    ScreenTitle("Aujourd'hui")
+    if (!serviceEnabled) EnableServiceCard(onEnableService)
+
+    AsCard {
+        SmallText("Temps de scroll")
+        Text(formatMinutes(today.todayMs), color = p.ink, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 46.sp)
+        val cap = settings.dailyCapMinutes
+        if (cap > 0) {
+            ProgressBar(today.todayMs.toFloat() / (cap * Limits.MINUTE), Modifier.padding(top = 6.dp))
+            SmallText("Plafond du jour : $cap min")
+        } else {
+            ProgressBar(today.sessionMs.toFloat() / (settings.sessionMinutes * Limits.MINUTE), Modifier.padding(top = 6.dp))
+            SmallText("Session en cours : ${formatMinutes(today.sessionMs)} sur ${settings.sessionMinutes} min")
+        }
+    }
+
+    val apps = MonitoredApp.entries.filter { it in settings.enabledApps || (today.todayByApp[it] ?: 0) > 0 }
+    if (apps.isNotEmpty()) {
+        AsCard {
+            apps.forEachIndexed { i, app ->
+                if (i > 0) Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(app, 36.dp)
+                    Text(app.feedLabel, color = p.ink, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    Text(formatMinutes(today.todayByApp[app] ?: 0), color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                }
+            }
+        }
+    }
+
+    AsCard {
+        val blocks = week.sumOf { it.blocks }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Cette semaine", color = p.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            SmallText(if (blocks == 1) "1 blocage" else "$blocks blocages")
+        }
+        WeekBars(week)
+    }
+}
+
+@Composable
+fun WeekBars(week: List<DayStats>) {
+    val p = LocalPalette.current
+    val max = (week.maxOfOrNull { it.totalMs } ?: 0L).coerceAtLeast(1L)
+    val days = listOf("L", "M", "M", "J", "V", "S", "D")
+    Row(Modifier.fillMaxWidth().height(110.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        week.forEach { d ->
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                    val f = (d.totalMs.toFloat() / max).coerceIn(0.04f, 1f)
+                    Box(
+                        Modifier.fillMaxWidth().fillMaxHeight(f)
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
+                            .background(if (d.blocks > 0) p.accent else p.track),
+                    )
+                }
+                val dow = java.time.LocalDate.ofEpochDay(d.epochDay).dayOfWeek.value - 1
+                SmallText(days[dow], size = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun EnableServiceCard(onEnableService: () -> Unit) {
+    val p = LocalPalette.current
+    AsCard(color = p.accentSoft) {
+        Text("Active le service Antiscroll", color = p.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        SmallText("Il lit seulement le nom de l'appli ouverte et les identifiants techniques des écrans, jamais leur contenu. Rien ne quitte le téléphone.")
+        SmallText("Si Android affiche « paramètre restreint » : Réglages › Applis › Antiscroll › ⋮ › Autoriser les paramètres restreints.", size = 12.sp)
+        Button(
+            onClick = onEnableService, shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
+            modifier = Modifier.padding(top = 4.dp),
+        ) { Text("Ouvrir les réglages d'accessibilité", fontWeight = FontWeight.Bold) }
+    }
+}
+
+/* ---------- Apps ---------- */
+
+@Composable
+fun AppsScreen(
+    settings: Settings,
+    serviceEnabled: Boolean,
+    detection: Detection,
+    onToggle: (MonitoredApp, Boolean) -> Unit,
+    onEnableService: () -> Unit,
+) {
+    val p = LocalPalette.current
+    ScreenTitle("Apps surveillées")
+    MonitoredApp.entries.forEach { app ->
+        AsCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(app)
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text(app.label, color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    SmallText(app.scopeLabel)
+                }
+                AccentSwitch(app in settings.enabledApps, { onToggle(app, it) }, tag = "toggle-${app.name}")
+            }
+        }
+    }
+    if (serviceEnabled) {
+        AsCard(color = p.accentSoft) {
+            Text("Service actif", color = p.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            SmallText("Accessibilité activée · aucune donnée envoyée")
+            SmallText(detectionLabel(detection), color = p.ink)
+        }
+    } else {
+        EnableServiceCard(onEnableService)
+    }
+}
+
+fun detectionLabel(d: Detection): String = when (d) {
+    Detection.Ignored -> "En ce moment : aucune appli surveillée ouverte"
+    is Detection.OtherScreen -> "En ce moment : ${d.app.label}, hors ${d.app.feedLabel}"
+    is Detection.ShortFeed -> "En ce moment : ${d.app.feedLabel}, le temps compte"
+}
+
+/* ---------- Limites ---------- */
+
+@Composable
+fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
+    ScreenTitle("Limites")
+    AsCard {
+        LabelValueRow("Session max", "${settings.sessionMinutes} min")
+        AccentSlider(settings.sessionMinutes.toFloat(), 5f..60f, steps = 10, tag = "session-slider") { v ->
+            onChange { it.copy(sessionMinutes = v.toInt()) }
+        }
+    }
+    AsCard {
+        LabelValueRow("Durée du blocage", "${settings.cooldownMinutes} min")
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Settings.COOLDOWN_CHOICES.forEach { m ->
+                Chip("$m", settings.cooldownMinutes == m) { onChange { it.copy(cooldownMinutes = m) } }
+            }
+        }
+    }
+    AsCard {
+        LabelValueRow("Plafond quotidien", if (settings.dailyCapMinutes == 0) "aucun" else "${settings.dailyCapMinutes} min")
+        AccentSlider(settings.dailyCapMinutes.toFloat(), 0f..180f, steps = 11, tag = "daily-slider") { v ->
+            onChange { it.copy(dailyCapMinutes = v.toInt()) }
+        }
+    }
+    AsCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Alerte à 80 %", color = LocalPalette.current.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            AccentSwitch(settings.warnEnabled, { c -> onChange { it.copy(warnEnabled = c) } }, tag = "warn-toggle")
+        }
+    }
+}
+
+/* ---------- Coquille ---------- */
+
+@Composable
+fun AntiscrollApp(
+    tab: Int,
+    onTab: (Int) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxSize().background(p.background).systemBarsPadding()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) { content() }
+        BottomTabs(tab, onTab)
+    }
+}
