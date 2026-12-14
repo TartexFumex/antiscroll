@@ -3,6 +3,11 @@
 Appli Android qui limite le scroll de vidéos courtes (YouTube Shorts, Instagram Reels, TikTok) :
 après la durée de session choisie, un écran de blocage avec compte à rebours s'affiche et renvoie à l'accueil.
 
+## Site de présentation
+
+Le dossier `docs/` contient le site statique publié sur GitHub Pages : https://tartexfumex.github.io/antiscroll/
+(réglage : Settings › Pages › Deploy from a branch › `main` › `/docs`).
+
 ## Structure
 
 - `core/` : logique pure Kotlin, testée sans téléphone
@@ -29,3 +34,7 @@ La CI GitHub Actions (`.github/workflows/android.yml`) lance les trois à chaque
 2. « Ouvrir les réglages d'accessibilité » › Antiscroll › activer.
    Si Android refuse (paramètre restreint) : Réglages › Applis › Antiscroll › menu ⋮ › Autoriser les paramètres restreints.
 3. L'onglet Accueil affiche la détection en direct et les identifiants de vues vus, utiles pour ajuster `DetectionRules`.
+
+## Licence
+
+MIT, voir `LICENSE`. Projet créé par Matthieu Bricaud (@TartexFumex), contributions bienvenues.
