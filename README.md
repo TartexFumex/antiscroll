@@ -34,3 +34,7 @@ La CI GitHub Actions (`.github/workflows/android.yml`) lance les trois à chaque
 2. « Ouvrir les réglages d'accessibilité » › Antiscroll › activer.
    Si Android refuse (paramètre restreint) : Réglages › Applis › Antiscroll › menu ⋮ › Autoriser les paramètres restreints.
 3. L'onglet Accueil affiche la détection en direct et les identifiants de vues vus, utiles pour ajuster `DetectionRules`.
+
+## Licence
+
+MIT, voir `LICENSE`. Projet créé par Matthieu Bricaud (@TartexFumex), contributions bienvenues.

@@ -109,14 +109,25 @@
   details[open] summary::after { content: "–"; }
   details p { margin: 12px 0 0; color: var(--doux); }
 
-  footer { padding: 40px 0 56px; color: var(--doux); font-size: 14px; }
-  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-top: 1px solid var(--sable-fonce); padding-top: 24px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--canard); margin-bottom: 6px; }
+  .depannage details { background: var(--carte); }
+  .depannage details ol { margin: 12px 0 0; padding-left: 22px; color: var(--doux); }
+  .depannage details li { margin: 4px 0; }
+  .depannage details b { color: var(--encre); }
+  .categorie { font-size: 14px; font-weight: 700; color: var(--doux); margin: 26px 0 10px; }
+  .contrib { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .contrib .carte a { font-weight: 700; text-decoration: none; display: inline-block; margin-top: 10px; }
+
+  footer { background: var(--encre); color: #CFD6D5; padding: 34px 0 40px; font-size: 15px; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+  footer a { color: #9FD3CC; }
+  footer b { color: #fff; }
 
   @media (max-width: 820px) {
     nav.liens { display: none; }
     .hero { grid-template-columns: 1fr; padding-top: 24px; }
     .tel { width: 230px; }
-    .grille, .hardcore { grid-template-columns: 1fr; }
+    .grille, .hardcore, .contrib { grid-template-columns: 1fr; }
     .legende { grid-template-columns: 1fr; }
     section { padding: 48px 0; }
   }
@@ -131,7 +142,8 @@
       <a href="#fonctionnement">Fonctionnement</a>
       <a href="#hardcore">Mode hardcore</a>
       <a href="#installer">Installer</a>
-      <a href="#confidentialite">Confidentialité</a>
+      <a href="#depannage">Dépannage</a>
+      <a href="#contribuer">Contribuer</a>
     </nav>
   </div>
 </header>
@@ -230,12 +242,12 @@
         <li>
           <h3>Autorise l'installation</h3>
           <p>Android demande d'autoriser ton navigateur à installer des applis : accepte pour ce navigateur seulement.</p>
-          <div class="note">Play Protect peut afficher « Appli inconnue » ou proposer une analyse : choisis <b>Plus de détails › Installer quand même</b>. C'est normal pour une appli qui ne vient pas du Play Store.</div>
+          <div class="note">Play Protect peut afficher « Appli inconnue » ou proposer une analyse : choisis <b>Plus de détails › Installer quand même</b>. C'est normal pour une appli qui ne vient pas du Play Store. <a href="#play-protect">Plus de détails</a></div>
         </li>
         <li>
           <h3>Active le service d'accessibilité</h3>
           <p>Ouvre Antiscroll, touche « Ouvrir les réglages d'accessibilité », puis <span class="chemin">Antiscroll › Activer</span>. C'est ce service qui permet de voir quand un flux de vidéos courtes est à l'écran.</p>
-          <div class="note">Si Android grise l'option avec le message « Paramètre restreint » : va dans <b>Réglages › Applis › Antiscroll</b>, touche le menu <b>⋮</b> en haut à droite, puis <b>Autoriser les paramètres restreints</b>. Reviens ensuite activer le service.</div>
+          <div class="note">Si Android grise l'option avec le message « Paramètre restreint » : va dans <b>Réglages › Applis › Antiscroll</b>, touche le menu <b>⋮</b> en haut à droite, puis <b>Autoriser les paramètres restreints</b>. Reviens ensuite activer le service. <a href="#restreint">Plus de détails</a></div>
         </li>
         <li>
           <h3>Choisis tes applis et tes limites</h3>
@@ -245,7 +257,79 @@
     </div>
   </section>
 
-  <section id="confidentialite">
+  <section id="depannage">
+    <div class="wrap depannage">
+      <span class="tag">Dépannage</span>
+      <h2>Un souci ? On a la réponse.</h2>
+      <p class="intro">Les blocages les plus fréquents, de l'installation à l'utilisation. Les noms des menus peuvent changer un peu selon la marque du téléphone.</p>
+
+      <div class="categorie">Installation</div>
+      <details id="play-protect">
+        <summary>Play Protect dit que l'appli est dangereuse ou un virus</summary>
+        <p>Google affiche cet avertissement pour toute appli installée en dehors du Play Store, ce n'est pas une détection de virus. Le code d'Antiscroll est public : chacun peut vérifier qu'il ne fait rien de caché.</p>
+        <ol>
+          <li>Sur l'avertissement, touche <b>Plus de détails</b>.</li>
+          <li>Choisis <b>Installer quand même</b>.</li>
+          <li>Si Play Protect propose d'envoyer l'appli pour analyse, tu peux accepter ou refuser, ça ne change rien à l'installation.</li>
+        </ol>
+        <p>Si Play Protect a déjà bloqué l'appli : ouvre le Play Store, touche ta photo de profil › <b>Play Protect</b>, retrouve Antiscroll et choisis <b>Installer quand même</b> ou <b>Ignorer</b>.</p>
+      </details>
+      <details>
+        <summary>Le navigateur dit que le fichier peut être dangereux</summary>
+        <p>Chrome prévient pour tous les fichiers .apk. Touche <b>Télécharger quand même</b>, puis ouvre le fichier depuis la notification ou l'appli Fichiers.</p>
+      </details>
+      <details>
+        <summary>« Pour votre sécurité, l'installation d'applis inconnues est bloquée »</summary>
+        <ol>
+          <li>Dans le message, touche <b>Paramètres</b>.</li>
+          <li>Active <b>Autoriser cette source</b> pour ton navigateur ou l'appli Fichiers.</li>
+          <li>Reviens en arrière et touche <b>Installer</b>.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>« Application non installée » lors d'une mise à jour</summary>
+        <p>L'ancienne version a probablement été signée avec une autre clé (par exemple une version de test). Désinstalle Antiscroll, puis installe le nouvel APK. Tes réglages seront remis à zéro.</p>
+      </details>
+
+      <div class="categorie">Accessibilité</div>
+      <details id="restreint">
+        <summary>« Paramètre restreint » : impossible d'activer le service</summary>
+        <p>Depuis Android 13, les applis installées hors Play Store doivent être autorisées une fois avant d'utiliser l'accessibilité.</p>
+        <ol>
+          <li>Essaie d'abord d'activer le service une fois, pour que le message apparaisse.</li>
+          <li>Ouvre <b>Réglages › Applis › Antiscroll</b>.</li>
+          <li>Touche le menu <b>⋮</b> en haut à droite, puis <b>Autoriser les paramètres restreints</b> et confirme avec ton code.</li>
+          <li>Retourne dans <b>Réglages › Accessibilité › Antiscroll</b> et active le service.</li>
+        </ol>
+        <p>Le menu ⋮ n'apparaît pas ? Sur Android 15 et plus, ce réglage peut aussi se trouver dans <b>Réglages › Applis › Antiscroll › Accès spécifiques</b>.</p>
+      </details>
+      <details>
+        <summary>Le service s'arrête tout seul ou se désactive</summary>
+        <p>Certains fabricants (Xiaomi, Samsung, Huawei, Oppo…) coupent les applis en arrière-plan pour économiser la batterie.</p>
+        <ol>
+          <li><b>Réglages › Applis › Antiscroll › Batterie</b> : choisis <b>Sans restriction</b>.</li>
+          <li>Sur Xiaomi, active aussi le <b>Démarrage automatique</b> d'Antiscroll.</li>
+          <li>Dans le menu des applis récentes, tu peux verrouiller Antiscroll (icône cadenas) pour qu'il ne soit pas fermé.</li>
+        </ol>
+      </details>
+
+      <div class="categorie">Utilisation</div>
+      <details>
+        <summary>Les Shorts, Reels ou TikTok ne sont pas détectés</summary>
+        <ol>
+          <li>Vérifie que l'appli est cochée dans l'onglet <b>Applis</b> (TikTok est désactivé par défaut).</li>
+          <li>Ouvre l'onglet <b>Accueil</b> : il indique si le service tourne et si un flux est détecté en direct.</li>
+          <li>Une mise à jour de YouTube, Instagram ou TikTok peut changer leur écran. Dans ce cas, <a href="https://github.com/TartexFumex/antiscroll/issues">signale-le sur GitHub</a> en précisant l'appli et sa version.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Je veux mettre Antiscroll en pause</summary>
+        <p>Désactive le service dans <b>Réglages › Accessibilité › Antiscroll</b>. Tu pourras le réactiver au même endroit, sans refaire l'autorisation des paramètres restreints.</p>
+      </details>
+    </div>
+  </section>
+
+  <section id="confidentialite" class="clair">
     <div class="wrap">
       <h2>Tes données restent sur ton téléphone</h2>
       <p class="intro">Antiscroll n'a ni serveur, ni compte, ni publicité, ni statistiques envoyées où que ce soit.</p>
@@ -269,7 +353,7 @@
     </div>
   </section>
 
-  <section class="clair">
+  <section>
     <div class="wrap">
       <h2>Questions fréquentes</h2>
       <details>
@@ -286,7 +370,7 @@
       </details>
       <details>
         <summary>Comment mettre à jour l'appli ?</summary>
-        <p>Télécharge le nouvel APK sur la page des versions et installe-le par-dessus l'ancien : tes réglages sont conservés. Si Android refuse en parlant de signature différente, désinstalle l'ancienne version puis installe la nouvelle.</p>
+        <p>Télécharge le nouvel APK sur la page des versions et installe-le par-dessus l'ancien : tes réglages sont conservés. En cas de refus, voir <a href="#depannage">le dépannage</a>.</p>
       </details>
       <details>
         <summary>Comment désinstaller ?</summary>
@@ -294,14 +378,45 @@
       </details>
     </div>
   </section>
+
+  <section id="contribuer" class="clair">
+    <div class="wrap">
+      <span class="tag">Open source</span>
+      <h2>Un projet ouvert et collaboratif</h2>
+      <p class="intro">Antiscroll est développé en public sur GitHub, sous licence MIT. Tout le monde peut lire le code, l'améliorer et le partager.</p>
+      <div class="contrib">
+        <div class="carte">
+          <h3>Lire le code</h3>
+          <p>Vérifie toi-même ce que fait l'appli, ligne par ligne.</p>
+          <a href="https://github.com/TartexFumex/antiscroll">Voir le dépôt →</a>
+        </div>
+        <div class="carte">
+          <h3>Signaler un bug</h3>
+          <p>Une appli n'est plus détectée, un réglage ne marche pas ? Décris-le dans une issue.</p>
+          <a href="https://github.com/TartexFumex/antiscroll/issues">Ouvrir une issue →</a>
+        </div>
+        <div class="carte">
+          <h3>Contribuer</h3>
+          <p>Une idée, une correction, une nouvelle appli à surveiller ? Propose une pull request.</p>
+          <a href="https://github.com/TartexFumex/antiscroll/pulls">Proposer une modification →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer>
   <div class="wrap">
-    <span>Antiscroll, une appli Android pour scroller moins.</span>
-    <a href="https://github.com/TartexFumex/antiscroll">Code source sur GitHub</a>
+    <span>Antiscroll · open source, licence MIT · <a href="https://github.com/TartexFumex/antiscroll">code source</a></span>
+    <span>Créé par <b>Matthieu Bricaud</b> · <a href="https://github.com/TartexFumex">@TartexFumex</a></span>
   </div>
 </footer>
 
+<script>
+  // Ouvre la question visée par un lien (#play-protect, #restreint…)
+  function ouvrir() { var d = document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') d.open = true; }
+  addEventListener('hashchange', ouvrir); ouvrir();
+</script>
 </body>
 </html>
