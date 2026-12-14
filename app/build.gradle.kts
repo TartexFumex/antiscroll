@@ -45,6 +45,12 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        // Robolectric télécharge son Android (android-all) au premier test. Maven Central
+        // renvoie souvent 429 aux runners CI : on passe par le miroir Google de Maven Central.
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
+            it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+        }
     }
 }
 
@@ -63,6 +69,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1")
 
     testImplementation("junit:junit:4.13.2")
+    // Vrai org.json pour les tests JVM (celui d'Android n'est qu'un bouchon).
+    testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
     // Tests d'interface Compose sans téléphone (Robolectric)
     testImplementation("org.robolectric:robolectric:4.14.1")

@@ -21,12 +21,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.antiscroll.core.UpdateController
 import app.antiscroll.core.lastSevenDays
+import app.antiscroll.data.GithubUpdates
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
 import app.antiscroll.data.StatsRepository
 import app.antiscroll.service.AntiscrollService
 import app.antiscroll.service.LiveStatus
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -39,7 +42,18 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         val settingsRepo = SettingsRepository(applicationContext)
         val statsRepo = StatsRepository(applicationContext)
-        setContent { AntiscrollTheme { Root(settingsRepo, statsRepo) } }
+        val updates = updateController()
+        // Vérification des mises à jour : seulement quand on ouvre l'appli (pas à la rotation).
+        if (savedInstanceState == null) updates.checkOnOpen()
+        setContent { AntiscrollTheme { Root(settingsRepo, statsRepo, updates, installedVersion()) } }
+    }
+
+    private fun installedVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+
+    private fun updateController(): UpdateController = GithubUpdates.controller ?: synchronized(GithubUpdates) {
+        GithubUpdates.controller ?: UpdateController(
+            GithubUpdates(applicationContext, installedVersion()), installedVersion(), MainScope(),
+        ).also { GithubUpdates.controller = it }
     }
 }
 
@@ -52,11 +66,12 @@ fun isServiceEnabled(context: Context): Boolean {
 }
 
 @androidx.compose.runtime.Composable
-private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository) {
+private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, updates: UpdateController, installedVersion: String) {
     val ctx = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var serviceEnabled by remember { mutableStateOf(true) }
-    LifecycleResumeEffect(Unit) { serviceEnabled = isServiceEnabled(ctx); onPauseOrDispose {} }
+    LifecycleResumeEffect(Unit) { serviceEnabled = isServiceEnabled(ctx); updates.onResume(); onPauseOrDispose {} }
+    val updateState by updates.state.collectAsStateWithLifecycle()
     val settings by settingsRepo.settings.collectAsStateWithLifecycle(initialValue = Settings())
     val history by statsRepo.history.collectAsStateWithLifecycle(initialValue = emptyList())
     val live by LiveStatus.live.collectAsStateWithLifecycle()
@@ -73,7 +88,7 @@ private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository) {
         live.tracker.copy(todayMs = saved?.totalMs ?: 0, todayByApp = saved?.byApp.orEmpty(), blocksToday = saved?.blocks ?: 0)
     }
 
-    AntiscrollApp(tab, { tab = it }) {
+    AntiscrollApp(tab, { tab = it }, banner = { UpdateBanner(updateState, installedVersion, updates::update, updates::dismiss) }) {
         when (tab) {
             0 -> HomeScreen(todayState, week, settings, serviceEnabled, openA11y)
             1 -> AppsScreen(settings, serviceEnabled, live.detection, { app, on ->
