@@ -4,6 +4,14 @@ name: Release
 on:
   push:
     branches: [main]
+    # Pas de nouvelle release si aucun fichier de l'app ni du build n'a changé.
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - "gradlew"
+      - "gradlew.bat"
   workflow_dispatch:
 
 permissions:
