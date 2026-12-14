@@ -12,13 +12,28 @@ android {
         applicationId = "app.antiscroll"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Fournis par la CI de release (voir .github/workflows/release.yml).
+        versionCode = System.getenv("ANTISCROLL_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("ANTISCROLL_VERSION_NAME") ?: "0.1.0-dev"
+    }
+
+    // Signature de release : active seulement si la CI fournit le keystore.
+    val releaseKeystore = System.getenv("ANTISCROLL_KEYSTORE_PATH")?.let { file(it) }
+    signingConfigs {
+        if (releaseKeystore != null && releaseKeystore.exists()) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("ANTISCROLL_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANTISCROLL_KEY_ALIAS")
+                keyPassword = System.getenv("ANTISCROLL_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     compileOptions {
