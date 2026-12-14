@@ -230,4 +230,11 @@ class SessionTrackerTest {
         assertEquals(0, tr.state.blocksToday)
         assertEquals(Action.Eject(MonitoredApp.INSTAGRAM, entered = true), tr.update(MINUTE + SECOND, reels))
     }
+
+    @Test fun `a feed closed for too much scrolling counts as a closing`() {
+        val tr = tracker(Limits(hardcore = true))
+        tr.onFeedClosed(0)
+        tr.onFeedClosed(MINUTE)
+        assertEquals(2, tr.state.blocksToday)
+    }
 }

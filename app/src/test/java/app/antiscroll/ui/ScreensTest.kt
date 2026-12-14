@@ -198,4 +198,18 @@ class ScreensTest {
         rule.onNodeWithText("Mode hardcore : 3 fermetures aujourd'hui").assertIsDisplayed()
         rule.onAllNodesWithText("Session en cours", substring = true).assertCountEquals(0)
     }
+
+    @Test fun `hardcore lets you choose the feed scroll time`() {
+        var settings = Settings(hardcore = true, cooldownMinutes = 15)
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.onNodeWithText("Scroll du fil d'accueil").assertIsDisplayed()
+        rule.onNodeWithText("Stories, messages et vidéos regardées ne comptent pas.").assertIsDisplayed()
+        rule.onNodeWithText("5 min").performClick()
+        assertEquals(5, settings.feedScrollMinutes)
+    }
+
+    @Test fun `feed scroll time is hidden without hardcore`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
+        rule.onAllNodesWithText("Scroll du fil d'accueil").assertCountEquals(0)
+    }
 }

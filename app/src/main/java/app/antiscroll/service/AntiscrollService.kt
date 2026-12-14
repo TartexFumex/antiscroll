@@ -8,6 +8,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import app.antiscroll.core.Action
 import app.antiscroll.core.Detection
+import app.antiscroll.core.DetectionRules
+import app.antiscroll.core.FeedScrollMeter
 import app.antiscroll.core.EjectSequencer
 import app.antiscroll.core.GlobalStep
 import app.antiscroll.core.FeedDetector
@@ -35,6 +37,10 @@ class AntiscrollService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val detector = FeedDetector()
     private val sharedGate = SharedFeedGate()
+    private val rules = DetectionRules.DEFAULT
+    private val feedMeter = FeedScrollMeter()
+    /** Ids de l'écran affiché, pour savoir si un défilement est du scroll de fil. */
+    private var screenIds: Set<String> = emptySet()
     private val tracker = SessionTracker()
     private lateinit var overlay: BlockOverlay
     private lateinit var notifier: Notifier
@@ -43,6 +49,7 @@ class AntiscrollService : AccessibilityService() {
     private var current: Detection = Detection.Ignored
     private var lastScanAt = 0L
     private val ejector = EjectSequencer()
+    private var lastFeedCloseAt = 0L
     private lateinit var stats: StatsRepository
     private var lastSaved: app.antiscroll.core.DayStats? = null
 
@@ -66,6 +73,7 @@ class AntiscrollService : AccessibilityService() {
             SettingsRepository(applicationContext).settings.collect {
                 settings = it
                 tracker.limits = it.toLimits()
+                feedMeter.budgetMs = it.toLimits().feedScrollBudgetMs
             }
         }
         // Le temps passe aussi quand on regarde une vidéo sans scroller : on compte chaque seconde.
@@ -90,6 +98,7 @@ class AntiscrollService : AccessibilityService() {
                 val dy = if (Build.VERSION.SDK_INT >= 28) event.scrollDeltaY else 0
                 if (current is Detection.ShortFeed && detector.isVideoSwipe(dy, screenHeight())) tracker.onSwipe()
                 // Vidéo envoyée : défiler vers une autre vidéo la termine.
+                checkFeedScroll(event)
                 if (current is Detection.ShortFeed && sharedGate.onScroll(dy, event.fromIndex, screenHeight(), now())) {
                     current = sharedGate.end(current)
                     apply(tracker.update(now(), current))
@@ -109,10 +118,38 @@ class AntiscrollService : AccessibilityService() {
         if (MonitoredApp.fromPackage(pkg) != null) {
             pager = collect(root, ids, screenHeight())
         }
+        screenIds = ids
         val snapshot = ScreenSnapshot(pkg, ids, pager)
         current = sharedGate.apply(snapshot, detector.detect(snapshot, settings.enabledApps), t)
         LiveStatus.set { it.copy(detection = current, lastViewIds = ids.sorted().take(40)) }
         apply(tracker.update(t, current))
+    }
+
+    /** Mode hardcore : trop de scroll dans le fil d'accueil (Instagram, YouTube) le ferme aussi. */
+    private fun checkFeedScroll(event: AccessibilityEvent) {
+        val screen = current as? Detection.OtherScreen ?: return
+        if (!settings.hardcore || !rules.isScrollableFeedScreen(screenIds)) return
+        val dx = if (Build.VERSION.SDK_INT >= 28) event.scrollDeltaX else 0
+        val dy = if (Build.VERSION.SDK_INT >= 28) event.scrollDeltaY else 0
+        val r = Rect()
+        event.source?.getBoundsInScreen(r)
+        if (!FeedScrollMeter.isFeedScroll(dx, dy, r.height(), screenHeight())) return
+        val t = now()
+        if (!feedMeter.onScroll(t)) return
+        val first = t - lastFeedCloseAt > 3 * Limits.SECOND
+        if (first) {
+            lastFeedCloseAt = t
+            tracker.onFeedClosed(t)
+            Toast.makeText(this, "Mode hardcore : trop de scroll sur ${screen.app.label}.", Toast.LENGTH_SHORT).show()
+            scope.launch { persist() }
+        }
+        ejector.onEject(t, entered = first).forEach { (delayMs, step) ->
+            scope.launch {
+                if (delayMs > 0) delay(delayMs)
+                performGlobalAction(if (step == GlobalStep.BACK) GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)
+            }
+        }
+        LiveStatus.set { it.copy(tracker = tracker.state) }
     }
 
     /** Parcours borné de l'arbre : ids des vues + présence d'un pager vertical plein écran. */

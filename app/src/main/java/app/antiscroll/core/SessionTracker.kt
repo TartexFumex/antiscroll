@@ -139,6 +139,12 @@ class SessionTracker(
         return Action.Eject(detection.app, entered)
     }
 
+    /** Mode hardcore : fil d'accueil fermé pour trop de scroll (compté comme une fermeture). */
+    fun onFeedClosed(nowMs: Long) {
+        rollDay(nowMs)
+        state = state.copy(blocksToday = state.blocksToday + 1)
+    }
+
     /** Une vidéo passée dans le flux (pour les stats). */
     fun onSwipe() {
         if (state.inFeed) state = state.copy(swipesToday = state.swipesToday + 1)

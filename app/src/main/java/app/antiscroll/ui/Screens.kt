@@ -168,7 +168,7 @@ fun detectionLabel(d: Detection): String = when (d) {
 
 /* ---------- Limites ---------- */
 
-const val HARDCORE_ON_TEXT = "Shorts, Reels et TikTok se ferment dès l'ouverture. Les limites de temps ci-dessous ne servent plus."
+const val HARDCORE_ON_TEXT = "Shorts, Reels et TikTok se ferment dès l'ouverture, et le fil d'accueil après trop de scroll. Les limites de temps ci-dessous ne servent plus."
 
 @Composable
 fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
@@ -184,6 +184,15 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
             if (settings.hardcore) HARDCORE_ON_TEXT
             else "Ferme Shorts, Reels et TikTok dès leur ouverture, sans compte à rebours.",
         )
+        if (settings.hardcore) {
+            LabelValueRow("Scroll du fil d'accueil", "${settings.feedScrollMinutes} min")
+            Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Settings.FEED_SCROLL_CHOICES.forEach { m ->
+                    Chip("$m min", settings.feedScrollMinutes == m) { onChange { it.copy(feedScrollMinutes = m) } }
+                }
+            }
+            SmallText("Stories, messages et vidéos regardées ne comptent pas.", size = 12.sp)
+        }
     }
     AsCard(dimmed = !timed) {
         LabelValueRow("Session max", "${settings.sessionMinutes} min")
