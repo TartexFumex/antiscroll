@@ -3,6 +3,11 @@
 Appli Android qui limite le scroll de vidéos courtes (YouTube Shorts, Instagram Reels, TikTok) :
 après la durée de session choisie, un écran de blocage avec compte à rebours s'affiche et renvoie à l'accueil.
 
+## Site de présentation
+
+Le dossier `docs/` contient le site statique publié sur GitHub Pages : https://tartexfumex.github.io/antiscroll/
+(réglage : Settings › Pages › Deploy from a branch › `main` › `/docs`).
+
 ## Structure
 
 - `core/` : logique pure Kotlin, testée sans téléphone
