@@ -45,6 +45,12 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        // Robolectric télécharge son Android (android-all) au premier test. Maven Central
+        // renvoie souvent 429 aux runners CI : on passe par le miroir Google de Maven Central.
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
+            it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+        }
     }
 }
 
