@@ -52,7 +52,9 @@ fun HomeScreen(
         SmallText("Temps de scroll")
         Text(formatMinutes(today.todayMs), color = p.ink, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 46.sp)
         val cap = settings.dailyCapMinutes
-        if (cap > 0) {
+        if (settings.hardcore) {
+            SmallText("Mode hardcore : ${today.blocksToday} fermeture${if (today.blocksToday > 1) "s" else ""} aujourd'hui")
+        } else if (cap > 0) {
             ProgressBar(today.todayMs.toFloat() / (cap * Limits.MINUTE), Modifier.padding(top = 6.dp))
             SmallText("Plafond du jour : $cap min")
         } else {
@@ -166,33 +168,47 @@ fun detectionLabel(d: Detection): String = when (d) {
 
 /* ---------- Limites ---------- */
 
+const val HARDCORE_ON_TEXT = "Shorts, Reels et TikTok se ferment dès l'ouverture. Les limites de temps ci-dessous ne servent plus."
+
 @Composable
 fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
+    val p = LocalPalette.current
+    val timed = !settings.hardcore
     ScreenTitle("Limites")
-    AsCard {
+    AsCard(color = if (settings.hardcore) p.accentSoft else p.card) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Mode hardcore", color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            AccentSwitch(settings.hardcore, { c -> onChange { it.copy(hardcore = c) } }, tag = "hardcore-toggle")
+        }
+        SmallText(
+            if (settings.hardcore) HARDCORE_ON_TEXT
+            else "Ferme Shorts, Reels et TikTok dès leur ouverture, sans compte à rebours.",
+        )
+    }
+    AsCard(dimmed = !timed) {
         LabelValueRow("Session max", "${settings.sessionMinutes} min")
-        AccentSlider(settings.sessionMinutes.toFloat(), 5f..60f, steps = 10, tag = "session-slider") { v ->
+        AccentSlider(settings.sessionMinutes.toFloat(), 5f..60f, steps = 10, tag = "session-slider", enabled = timed) { v ->
             onChange { it.copy(sessionMinutes = v.toInt()) }
         }
     }
-    AsCard {
+    AsCard(dimmed = !timed) {
         LabelValueRow("Durée du blocage", "${settings.cooldownMinutes} min")
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Settings.COOLDOWN_CHOICES.forEach { m ->
-                Chip("$m", settings.cooldownMinutes == m) { onChange { it.copy(cooldownMinutes = m) } }
+                Chip("$m", settings.cooldownMinutes == m, enabled = timed) { onChange { it.copy(cooldownMinutes = m) } }
             }
         }
     }
-    AsCard {
+    AsCard(dimmed = !timed) {
         LabelValueRow("Plafond quotidien", if (settings.dailyCapMinutes == 0) "aucun" else "${settings.dailyCapMinutes} min")
-        AccentSlider(settings.dailyCapMinutes.toFloat(), 0f..180f, steps = 11, tag = "daily-slider") { v ->
+        AccentSlider(settings.dailyCapMinutes.toFloat(), 0f..180f, steps = 11, tag = "daily-slider", enabled = timed) { v ->
             onChange { it.copy(dailyCapMinutes = v.toInt()) }
         }
     }
-    AsCard {
+    AsCard(dimmed = !timed) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Alerte à 80 %", color = LocalPalette.current.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            AccentSwitch(settings.warnEnabled, { c -> onChange { it.copy(warnEnabled = c) } }, tag = "warn-toggle")
+            Text("Alerte à 80 %", color = p.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            AccentSwitch(settings.warnEnabled, { c -> onChange { it.copy(warnEnabled = c) } }, tag = "warn-toggle", enabled = timed)
         }
     }
 }

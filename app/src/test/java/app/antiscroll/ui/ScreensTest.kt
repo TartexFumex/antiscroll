@@ -1,6 +1,8 @@
 package app.antiscroll.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertCountEquals
@@ -165,5 +167,35 @@ class ScreensTest {
         rule.onNodeWithText("0:00").assertIsDisplayed()
         rule.onAllNodesWithText("inspire… expire…").assertCountEquals(0)
         rule.onNodeWithText("Pause terminée. Tu peux reprendre, ou faire autre chose.").assertIsDisplayed()
+    }
+
+    @Test fun `hardcore toggle turns the mode on`() {
+        var settings = Settings()
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.onNodeWithTag("session-slider").assertIsEnabled()
+        rule.onNodeWithTag("hardcore-toggle").assertIsOff().performClick()
+        assertEquals(true, settings.hardcore)
+    }
+
+    @Test fun `hardcore greys out the time limits`() {
+        var settings = Settings(hardcore = true)
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.onNodeWithTag("hardcore-toggle").assertIsOn()
+        rule.onNodeWithText(HARDCORE_ON_TEXT).assertIsDisplayed()
+        rule.onNodeWithTag("session-slider").assertIsNotEnabled()
+        rule.onNodeWithTag("daily-slider").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("warn-toggle").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText("15").performScrollTo().assertIsNotEnabled().performClick()
+        assertEquals(Settings(hardcore = true), settings)
+    }
+
+    @Test fun `home shows hardcore closings instead of the session`() {
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                AntiscrollApp(0, {}) { HomeScreen(today.copy(blocksToday = 3), week, Settings(hardcore = true), true) {} }
+            }
+        }
+        rule.onNodeWithText("Mode hardcore : 3 fermetures aujourd'hui").assertIsDisplayed()
+        rule.onAllNodesWithText("Session en cours", substring = true).assertCountEquals(0)
     }
 }

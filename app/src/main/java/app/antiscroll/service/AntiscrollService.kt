@@ -5,8 +5,11 @@ import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 import app.antiscroll.core.Action
 import app.antiscroll.core.Detection
+import app.antiscroll.core.EjectSequencer
+import app.antiscroll.core.GlobalStep
 import app.antiscroll.core.FeedDetector
 import app.antiscroll.core.Limits
 import app.antiscroll.core.MonitoredApp
@@ -37,6 +40,7 @@ class AntiscrollService : AccessibilityService() {
     private var settings = Settings()
     private var current: Detection = Detection.Ignored
     private var lastScanAt = 0L
+    private val ejector = EjectSequencer()
     private lateinit var stats: StatsRepository
     private var lastSaved: app.antiscroll.core.DayStats? = null
 
@@ -112,13 +116,16 @@ class AntiscrollService : AccessibilityService() {
         while (queue.isNotEmpty() && visited < 400) {
             val n = queue.removeFirst()
             visited++
+            // Un écran gardé en arrière-plan (ex. Shorts après « retour ») reste dans l'arbre, invisible :
+            // on l'ignore, sinon l'accueil de YouTube passerait pour un flux.
+            if (!n.isVisibleToUser) continue
             n.viewIdResourceName?.let(ids::add)
             if (!pager && n.isScrollable && screenH > 0) {
                 n.getBoundsInScreen(r)
-                val cls = n.className?.toString().orEmpty()
-                if (r.height() >= screenH * 0.85 && (cls.contains("ViewPager") || cls.contains("RecyclerView"))) {
-                    pager = n.actionList.any { it.id == android.R.id.accessibilityActionScrollDown }
-                }
+                pager = detector.isShortsPager(
+                    n.className?.toString(), r.height(), screenH,
+                    n.actionList.any { it.id == android.R.id.accessibilityActionScrollDown },
+                )
             }
             for (i in 0 until n.childCount) n.getChild(i)?.let(queue::add)
         }
@@ -129,6 +136,20 @@ class AntiscrollService : AccessibilityService() {
         when (action) {
             Action.None -> if (overlay.isShowing && tracker.state.blockedUntilMs == null) overlay.hide()
             is Action.Warn -> notifier.warn(action.remainingMs, action.app)
+            is Action.Eject -> {
+                if (overlay.isShowing) overlay.hide()
+                // « Retour » puis « accueil » : un accueil direct met la vidéo YouTube en popup.
+                ejector.onEject(now(), action.entered).forEach { (delayMs, step) ->
+                    scope.launch {
+                        if (delayMs > 0) delay(delayMs)
+                        performGlobalAction(if (step == GlobalStep.BACK) GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)
+                    }
+                }
+                if (action.entered) {
+                    Toast.makeText(this, "Mode hardcore : ${action.app.feedLabel} fermé.", Toast.LENGTH_SHORT).show()
+                    scope.launch { persist() }
+                }
+            }
             is Action.Block -> {
                 overlay.show(
                     untilMs = action.untilMs,

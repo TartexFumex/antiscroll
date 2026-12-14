@@ -19,12 +19,15 @@ data class Settings(
     /** 0 = pas de plafond quotidien. */
     val dailyCapMinutes: Int = 0,
     val warnEnabled: Boolean = true,
+    /** Ferme Shorts, Reels et TikTok dès l'ouverture ; les curseurs de temps sont alors inactifs. */
+    val hardcore: Boolean = false,
 ) {
     fun toLimits() = Limits(
         sessionMaxMs = sessionMinutes * Limits.MINUTE,
         cooldownMs = cooldownMinutes * Limits.MINUTE,
         dailyCapMs = dailyCapMinutes.takeIf { it > 0 }?.let { it * Limits.MINUTE },
         warnEnabled = warnEnabled,
+        hardcore = hardcore,
     )
 
     companion object {
@@ -41,6 +44,7 @@ class SettingsRepository(private val context: Context) {
         val cooldown = intPreferencesKey("cooldown_min")
         val daily = intPreferencesKey("daily_cap_min")
         val warn = booleanPreferencesKey("warn")
+        val hardcore = booleanPreferencesKey("hardcore")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
@@ -53,6 +57,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.cooldown] = s.cooldownMinutes
             prefs[K.daily] = s.dailyCapMinutes
             prefs[K.warn] = s.warnEnabled
+            prefs[K.hardcore] = s.hardcore
         }
     }
 
@@ -65,6 +70,7 @@ class SettingsRepository(private val context: Context) {
             cooldownMinutes = this[K.cooldown] ?: d.cooldownMinutes,
             dailyCapMinutes = this[K.daily] ?: d.dailyCapMinutes,
             warnEnabled = this[K.warn] ?: d.warnEnabled,
+            hardcore = this[K.hardcore] ?: d.hardcore,
         )
     }
 }

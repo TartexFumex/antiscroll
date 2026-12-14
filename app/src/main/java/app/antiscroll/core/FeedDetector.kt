@@ -42,6 +42,15 @@ class FeedDetector(private val rules: DetectionRules = DetectionRules.DEFAULT) {
     }
 
     /**
+     * Heuristique de secours : un pager vertical plein écran qui défile vers le bas.
+     * Seuls les ViewPager comptent : l'accueil de YouTube est une grande RecyclerView
+     * défilante et ne doit pas passer pour un flux de Shorts.
+     */
+    fun isShortsPager(className: String?, heightPx: Int, screenHeight: Int, canScrollDown: Boolean): Boolean =
+        canScrollDown && screenHeight > 0 && heightPx >= screenHeight * 0.85 &&
+            className.orEmpty().contains("ViewPager")
+
+    /**
      * Un défilement vertical d'au moins la moitié de l'écran = on passe à la vidéo suivante.
      * Les petits défilements (commentaires, description) ne comptent pas.
      */
