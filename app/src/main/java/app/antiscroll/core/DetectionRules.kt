@@ -13,8 +13,22 @@ data class DetectionRules(
     val wholeAppIsFeed: Set<MonitoredApp>,
     /** Applis pour lesquelles l'heuristique « pager vertical plein écran » est autorisée. */
     val fallbackAllowed: Set<MonitoredApp>,
+    /** Messageries : une vidéo ouverte depuis elles est une vidéo envoyée. */
+    val messagingPackages: Set<String> = MESSAGING_PACKAGES,
+    /** Identifiants de vues d'une conversation dans une appli surveillée (messages Instagram). */
+    val messageViewIds: Set<String> = MESSAGE_VIEW_IDS,
 ) {
     companion object {
+        val MESSAGING_PACKAGES = setOf(
+            "com.whatsapp", "com.whatsapp.w4b", "com.facebook.orca", "org.telegram.messenger",
+            "org.thoughtcrime.securesms", "com.google.android.apps.messaging", "com.snapchat.android",
+            "com.discord", "com.samsung.android.messaging",
+        )
+        val MESSAGE_VIEW_IDS = setOf(
+            "com.instagram.android:id/direct_thread_view",
+            "com.instagram.android:id/row_thread_composer_edittext",
+            "com.instagram.android:id/message_list",
+        )
         val DEFAULT = DetectionRules(
             feedViewIds = mapOf(
                 MonitoredApp.YOUTUBE to setOf(

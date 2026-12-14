@@ -222,4 +222,12 @@ class SessionTrackerTest {
         val (_, actions) = tr.run(10 * MINUTE, 20 * MINUTE, reels)
         assertEquals(BlockReason.SESSION_LIMIT, (actions.last() as Action.Block).reason)
     }
+
+    @Test fun `hardcore lets a reel sent in a message play, then closes on the next swipe`() {
+        val tr = tracker(Limits(hardcore = true))
+        val sent = Detection.ShortFeed(MonitoredApp.INSTAGRAM, shared = true)
+        assertTrue(tr.run(0, MINUTE, sent).second.isEmpty())
+        assertEquals(0, tr.state.blocksToday)
+        assertEquals(Action.Eject(MonitoredApp.INSTAGRAM, entered = true), tr.update(MINUTE + SECOND, reels))
+    }
 }
