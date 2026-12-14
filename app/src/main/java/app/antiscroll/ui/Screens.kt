@@ -219,6 +219,7 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
 fun AntiscrollApp(
     tab: Int,
     onTab: (Int) -> Unit,
+    banner: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val p = LocalPalette.current
@@ -228,7 +229,10 @@ fun AntiscrollApp(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) { content() }
+        ) {
+            banner()
+            content()
+        }
         BottomTabs(tab, onTab)
     }
 }
