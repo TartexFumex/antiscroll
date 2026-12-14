@@ -59,6 +59,17 @@ class FeedDetectorTest {
         assertEquals(Detection.OtherScreen(MonitoredApp.TIKTOK), d.detect(ScreenSnapshot("com.zhiliaoapp.musically"), all))
     }
 
+    @Test fun `youtube home feed list is not taken for a shorts pager`() {
+        assertFalse(detector.isShortsPager("androidx.recyclerview.widget.RecyclerView", 2200, 2400, canScrollDown = true))
+    }
+
+    @Test fun `full screen vertical view pager is a shorts pager`() {
+        assertTrue(detector.isShortsPager("androidx.viewpager2.widget.ViewPager2", 2300, 2400, canScrollDown = true))
+        assertFalse(detector.isShortsPager("androidx.viewpager.widget.ViewPager", 1200, 2400, canScrollDown = true))
+        assertFalse(detector.isShortsPager("androidx.viewpager2.widget.ViewPager2", 2300, 2400, canScrollDown = false))
+        assertFalse(detector.isShortsPager(null, 2300, 2400, canScrollDown = true))
+    }
+
     @Test fun `only large vertical scrolls are video swipes`() {
         assertTrue(detector.isVideoSwipe(2000, 2400))
         assertTrue(detector.isVideoSwipe(-1300, 2400))

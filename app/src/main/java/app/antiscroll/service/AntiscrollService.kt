@@ -116,13 +116,16 @@ class AntiscrollService : AccessibilityService() {
         while (queue.isNotEmpty() && visited < 400) {
             val n = queue.removeFirst()
             visited++
+            // Un écran gardé en arrière-plan (ex. Shorts après « retour ») reste dans l'arbre, invisible :
+            // on l'ignore, sinon l'accueil de YouTube passerait pour un flux.
+            if (!n.isVisibleToUser) continue
             n.viewIdResourceName?.let(ids::add)
             if (!pager && n.isScrollable && screenH > 0) {
                 n.getBoundsInScreen(r)
-                val cls = n.className?.toString().orEmpty()
-                if (r.height() >= screenH * 0.85 && (cls.contains("ViewPager") || cls.contains("RecyclerView"))) {
-                    pager = n.actionList.any { it.id == android.R.id.accessibilityActionScrollDown }
-                }
+                pager = detector.isShortsPager(
+                    n.className?.toString(), r.height(), screenH,
+                    n.actionList.any { it.id == android.R.id.accessibilityActionScrollDown },
+                )
             }
             for (i in 0 until n.childCount) n.getChild(i)?.let(queue::add)
         }
