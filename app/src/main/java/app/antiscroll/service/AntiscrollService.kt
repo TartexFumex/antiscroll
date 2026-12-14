@@ -88,12 +88,11 @@ class AntiscrollService : AccessibilityService() {
                 if (MonitoredApp.fromPackage(event.packageName) == null) return
                 scan(force = true)
                 val dy = if (Build.VERSION.SDK_INT >= 28) event.scrollDeltaY else 0
-                if (current is Detection.ShortFeed && detector.isVideoSwipe(dy, screenHeight())) {
-                    tracker.onSwipe()
-                    if ((current as Detection.ShortFeed).shared) {
-                        current = sharedGate.onVideoSwipe(current)
-                        apply(tracker.update(now(), current))
-                    }
+                if (current is Detection.ShortFeed && detector.isVideoSwipe(dy, screenHeight())) tracker.onSwipe()
+                // Vidéo envoyée : défiler vers une autre vidéo la termine.
+                if (current is Detection.ShortFeed && sharedGate.onScroll(dy, event.fromIndex, screenHeight(), now())) {
+                    current = sharedGate.end(current)
+                    apply(tracker.update(now(), current))
                 }
             }
         }
@@ -111,7 +110,7 @@ class AntiscrollService : AccessibilityService() {
             pager = collect(root, ids, screenHeight())
         }
         val snapshot = ScreenSnapshot(pkg, ids, pager)
-        current = sharedGate.apply(snapshot, detector.detect(snapshot, settings.enabledApps))
+        current = sharedGate.apply(snapshot, detector.detect(snapshot, settings.enabledApps), t)
         LiveStatus.set { it.copy(detection = current, lastViewIds = ids.sorted().take(40)) }
         apply(tracker.update(t, current))
     }
