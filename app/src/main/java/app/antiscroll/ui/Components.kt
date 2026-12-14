@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -47,10 +48,12 @@ fun ScreenTitle(text: String) {
 fun AsCard(
     modifier: Modifier = Modifier,
     color: Color = LocalPalette.current.card,
+    /** Carte grisée : réglage sans effet dans le mode actuel. */
+    dimmed: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier.fillMaxWidth().clip(CardShape).background(color).padding(horizontal = 18.dp, vertical = 16.dp),
+        modifier.alpha(if (dimmed) 0.4f else 1f).fillMaxWidth().clip(CardShape).background(color).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
     )
@@ -85,34 +88,42 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun AccentSwitch(checked: Boolean, onChange: (Boolean) -> Unit, tag: String) {
+fun AccentSwitch(checked: Boolean, onChange: (Boolean) -> Unit, tag: String, enabled: Boolean = true) {
     val p = LocalPalette.current
     Switch(
-        checked = checked, onCheckedChange = onChange, modifier = Modifier.testTag(tag),
+        checked = checked, onCheckedChange = onChange, modifier = Modifier.testTag(tag), enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedTrackColor = p.accent, checkedThumbColor = Color.White, checkedBorderColor = p.accent,
             uncheckedTrackColor = p.track, uncheckedThumbColor = Color.White, uncheckedBorderColor = p.track,
+            disabledCheckedTrackColor = p.track, disabledCheckedThumbColor = p.card, disabledCheckedBorderColor = p.track,
+            disabledUncheckedTrackColor = p.track, disabledUncheckedThumbColor = p.card, disabledUncheckedBorderColor = p.track,
         ),
     )
 }
 
 @Composable
-fun AccentSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, tag: String, onChange: (Float) -> Unit) {
+fun AccentSlider(
+    value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, tag: String,
+    enabled: Boolean = true, onChange: (Float) -> Unit,
+) {
     Slider(
-        value = value, onValueChange = onChange, valueRange = range, steps = steps, modifier = Modifier.testTag(tag),
+        value = value, onValueChange = onChange, valueRange = range, steps = steps, modifier = Modifier.testTag(tag), enabled = enabled,
         colors = SliderDefaults.colors(
             thumbColor = Color.White, activeTrackColor = LocalPalette.current.accent, inactiveTrackColor = LocalPalette.current.track,
             activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+            disabledThumbColor = LocalPalette.current.track, disabledActiveTrackColor = LocalPalette.current.muted,
+            disabledInactiveTrackColor = LocalPalette.current.track,
+            disabledActiveTickColor = Color.Transparent, disabledInactiveTickColor = Color.Transparent,
         ),
     )
 }
 
 @Composable
-fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+fun Chip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPalette.current
     Box(
         Modifier.clip(RoundedCornerShape(50)).background(if (selected) p.chipOn else p.chip)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
     ) { Text(label, color = if (selected) p.chipOnText else p.ink, fontWeight = FontWeight.Bold) }
 }

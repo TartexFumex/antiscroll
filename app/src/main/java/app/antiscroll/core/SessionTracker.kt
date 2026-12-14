@@ -9,6 +9,11 @@ sealed interface Action {
     data class Warn(val remainingMs: Long, val app: MonitoredApp) : Action
     /** Afficher l'écran de blocage jusqu'à [untilMs]. */
     data class Block(val untilMs: Long, val reason: BlockReason, val app: MonitoredApp) : Action
+    /**
+     * Mode hardcore : quitter le flux tout de suite (retour à l'écran d'accueil du téléphone).
+     * [entered] est vrai à l'ouverture du flux, faux tant que le flux reste à l'écran.
+     */
+    data class Eject(val app: MonitoredApp, val entered: Boolean) : Action
 }
 
 enum class BlockReason { SESSION_LIMIT, DAILY_CAP, COOLDOWN }
@@ -64,6 +69,8 @@ class SessionTracker(
     fun update(nowMs: Long, detection: Detection): Action {
         rollDay(nowMs)
 
+        if (limits.hardcore) return hardcore(nowMs, detection)
+
         state.blockedUntilMs?.let { until ->
             if (nowMs < until) {
                 leaveFeed(nowMs)
@@ -112,6 +119,23 @@ class SessionTracker(
             return Action.Warn(limits.sessionMaxMs - state.sessionMs, detection.app)
         }
         return Action.None
+    }
+
+    /** Pas de compte à rebours ni de temps compté : chaque ouverture du flux est refermée. */
+    private fun hardcore(nowMs: Long, detection: Detection): Action {
+        if (state.blockedUntilMs != null) state = state.copy(blockedUntilMs = null)
+        if (detection !is Detection.ShortFeed) {
+            leaveFeed(nowMs)
+            return Action.None
+        }
+        val entered = !state.inFeed
+        if (entered) {
+            resetSession()
+            state = state.copy(inFeed = true, blocksToday = state.blocksToday + 1)
+        }
+        lastTickMs = null
+        lastFeedSeenMs = nowMs
+        return Action.Eject(detection.app, entered)
     }
 
     /** Une vidéo passée dans le flux (pour les stats). */

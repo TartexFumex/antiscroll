@@ -163,4 +163,63 @@ class SessionTrackerTest {
         tr.limits = Limits(sessionMaxMs = 5 * MINUTE)
         assertTrue(tr.update(t + SECOND, reels) is Action.Block)
     }
+
+    /* ---------- Mode hardcore ---------- */
+
+    @Test fun `hardcore ejects as soon as the feed opens`() {
+        val tr = tracker(Limits(hardcore = true))
+        assertEquals(Action.None, tr.update(0, home))
+        assertEquals(Action.Eject(MonitoredApp.INSTAGRAM, entered = true), tr.update(SECOND, reels))
+        assertEquals(1, tr.state.blocksToday)
+    }
+
+    @Test fun `hardcore keeps ejecting while the feed stays on screen but counts one closing`() {
+        val tr = tracker(Limits(hardcore = true))
+        val (_, actions) = tr.run(0, 5 * SECOND, shorts)
+        assertEquals(Action.Eject(MonitoredApp.YOUTUBE, entered = true), actions.first())
+        assertTrue(actions.drop(1).all { it == Action.Eject(MonitoredApp.YOUTUBE, entered = false) })
+        assertEquals(1, tr.state.blocksToday)
+    }
+
+    @Test fun `hardcore counts each reopening`() {
+        val tr = tracker(Limits(hardcore = true))
+        tr.update(0, reels)
+        tr.update(SECOND, home)
+        assertEquals(Action.Eject(MonitoredApp.YOUTUBE, entered = true), tr.update(2 * SECOND, shorts))
+        tr.update(3 * SECOND, dms)
+        assertEquals(Action.Eject(MonitoredApp.INSTAGRAM, entered = true), tr.update(4 * SECOND, reels))
+        assertEquals(3, tr.state.blocksToday)
+    }
+
+    @Test fun `hardcore leaves other screens of the app alone`() {
+        val tr = tracker(Limits(hardcore = true))
+        assertTrue(tr.run(0, MINUTE, dms).second.isEmpty())
+    }
+
+    @Test fun `hardcore ignores time limits and never counts down`() {
+        val tr = tracker(Limits(hardcore = true, sessionMaxMs = 5 * MINUTE, dailyCapMs = 10 * MINUTE))
+        val (_, actions) = tr.run(0, 30 * MINUTE, reels)
+        assertTrue(actions.all { it is Action.Eject })
+        assertEquals(0, tr.state.todayMs)
+        assertEquals(0, tr.state.sessionMs)
+        assertNull(tr.state.blockedUntilMs)
+    }
+
+    @Test fun `switching to hardcore during a cooldown ejects instead of blocking`() {
+        val tr = tracker()
+        tr.run(0, 20 * MINUTE, reels)
+        tr.limits = Limits(hardcore = true)
+        assertEquals(Action.Eject(MonitoredApp.INSTAGRAM, entered = true), tr.update(21 * MINUTE, reels))
+        assertNull(tr.state.blockedUntilMs)
+        assertEquals(Action.None, tr.update(21 * MINUTE + SECOND, home))
+    }
+
+    @Test fun `leaving hardcore restores the normal limits`() {
+        val tr = tracker(Limits(hardcore = true))
+        tr.update(0, reels)
+        tr.update(SECOND, home)
+        tr.limits = Limits()
+        val (_, actions) = tr.run(10 * MINUTE, 20 * MINUTE, reels)
+        assertEquals(BlockReason.SESSION_LIMIT, (actions.last() as Action.Block).reason)
+    }
 }

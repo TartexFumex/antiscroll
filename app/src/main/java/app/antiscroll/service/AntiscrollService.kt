@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 import app.antiscroll.core.Action
 import app.antiscroll.core.Detection
 import app.antiscroll.core.FeedDetector
@@ -37,6 +38,7 @@ class AntiscrollService : AccessibilityService() {
     private var settings = Settings()
     private var current: Detection = Detection.Ignored
     private var lastScanAt = 0L
+    private var lastEjectAt = 0L
     private lateinit var stats: StatsRepository
     private var lastSaved: app.antiscroll.core.DayStats? = null
 
@@ -129,6 +131,19 @@ class AntiscrollService : AccessibilityService() {
         when (action) {
             Action.None -> if (overlay.isShowing && tracker.state.blockedUntilMs == null) overlay.hide()
             is Action.Warn -> notifier.warn(action.remainingMs, action.app)
+            is Action.Eject -> {
+                if (overlay.isShowing) overlay.hide()
+                val t = now()
+                // Le flux reste à l'écran le temps que l'accueil s'affiche : pas plus d'un retour par seconde.
+                if (action.entered || t - lastEjectAt >= Limits.SECOND) {
+                    lastEjectAt = t
+                    performGlobalAction(GLOBAL_ACTION_HOME)
+                }
+                if (action.entered) {
+                    Toast.makeText(this, "Mode hardcore : ${action.app.feedLabel} fermé.", Toast.LENGTH_SHORT).show()
+                    scope.launch { persist() }
+                }
+            }
             is Action.Block -> {
                 overlay.show(
                     untilMs = action.untilMs,

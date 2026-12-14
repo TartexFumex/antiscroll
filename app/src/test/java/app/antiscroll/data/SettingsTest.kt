@@ -5,6 +5,7 @@ import app.antiscroll.core.MonitoredApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsTest {
@@ -23,5 +24,10 @@ class SettingsTest {
         assertEquals(15 * MINUTE, l.cooldownMs)
         assertEquals(60 * MINUTE, l.dailyCapMs)
         assertFalse(l.warnEnabled)
+    }
+
+    @Test fun `hardcore is off by default and maps to limits`() {
+        assertFalse(Settings().toLimits().hardcore)
+        assertTrue(Settings(hardcore = true).toLimits().hardcore)
     }
 }
