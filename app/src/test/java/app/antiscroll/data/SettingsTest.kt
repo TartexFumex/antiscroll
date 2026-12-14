@@ -30,4 +30,9 @@ class SettingsTest {
         assertFalse(Settings().toLimits().hardcore)
         assertTrue(Settings(hardcore = true).toLimits().hardcore)
     }
+
+    @Test fun `feed scroll budget defaults to two minutes`() {
+        assertEquals(2 * MINUTE, Settings().toLimits().feedScrollBudgetMs)
+        assertEquals(5 * MINUTE, Settings(feedScrollMinutes = 5).toLimits().feedScrollBudgetMs)
+    }
 }

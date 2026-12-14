@@ -17,12 +17,27 @@ data class DetectionRules(
     val messagingPackages: Set<String> = MESSAGING_PACKAGES,
     /** Identifiants de vues d'une conversation dans une appli surveillée (messages Instagram). */
     val messageViewIds: Set<String> = MESSAGE_VIEW_IDS,
+    /** Écrans où défiler n'est pas du scroll de fil : stories, vidéo YouTube regardée. */
+    val notFeedViewIds: Set<String> = NOT_FEED_VIEW_IDS,
 ) {
+    /** Faut-il compter un défilement sur cet écran comme du scroll de fil ? */
+    fun isScrollableFeedScreen(viewIds: Set<String>): Boolean =
+        viewIds.none { it in notFeedViewIds || it in messageViewIds }
+
     companion object {
         val MESSAGING_PACKAGES = setOf(
             "com.whatsapp", "com.whatsapp.w4b", "com.facebook.orca", "org.telegram.messenger",
             "org.thoughtcrime.securesms", "com.google.android.apps.messaging", "com.snapchat.android",
             "com.discord", "com.samsung.android.messaging",
+        )
+        val NOT_FEED_VIEW_IDS = setOf(
+            // Stories Instagram (appelées « reel » dans le code d'Instagram).
+            "com.instagram.android:id/reel_viewer_root",
+            "com.instagram.android:id/reel_viewer_media_container",
+            "com.instagram.android:id/reel_viewer_texture_view",
+            // Vidéo YouTube en cours (commentaires, description).
+            "com.google.android.youtube:id/watch_player",
+            "com.google.android.youtube:id/player_view",
         )
         val MESSAGE_VIEW_IDS = setOf(
             "com.instagram.android:id/direct_thread_view",

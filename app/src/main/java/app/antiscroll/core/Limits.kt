@@ -11,6 +11,8 @@ data class Limits(
     val graceMs: Long = 2 * MINUTE,
     /** Mode hardcore : le flux est fermé dès qu'il s'ouvre, les limites de temps ne servent plus. */
     val hardcore: Boolean = false,
+    /** Mode hardcore : scroll actif autorisé dans le fil d'accueil avant fermeture. */
+    val feedScrollBudgetMs: Long = 2 * MINUTE,
 ) {
     companion object {
         const val SECOND = 1_000L
