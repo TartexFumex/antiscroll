@@ -15,8 +15,11 @@ sealed interface Detection {
     /** Appli surveillée, mais pas dans le flux de vidéos courtes (recherche, messages…). */
     data class OtherScreen(val app: MonitoredApp) : Detection
 
-    /** Dans le flux de vidéos courtes : le temps compte. */
-    data class ShortFeed(val app: MonitoredApp) : Detection
+    /**
+     * Dans le flux de vidéos courtes : le temps compte.
+     * [shared] : vidéo ouverte depuis une conversation (reel envoyé), tant qu'on n'a pas swipé.
+     */
+    data class ShortFeed(val app: MonitoredApp, val shared: Boolean = false) : Detection
 }
 
 val Detection.app: MonitoredApp?

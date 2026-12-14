@@ -124,7 +124,8 @@ class SessionTracker(
     /** Pas de compte à rebours ni de temps compté : chaque ouverture du flux est refermée. */
     private fun hardcore(nowMs: Long, detection: Detection): Action {
         if (state.blockedUntilMs != null) state = state.copy(blockedUntilMs = null)
-        if (detection !is Detection.ShortFeed) {
+        // Une vidéo envoyée en message se regarde ; c'est le swipe suivant qui ferme.
+        if (detection !is Detection.ShortFeed || detection.shared) {
             leaveFeed(nowMs)
             return Action.None
         }

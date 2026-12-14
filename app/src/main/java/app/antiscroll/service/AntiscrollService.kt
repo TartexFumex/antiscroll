@@ -15,6 +15,7 @@ import app.antiscroll.core.Limits
 import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.ScreenSnapshot
 import app.antiscroll.core.SessionTracker
+import app.antiscroll.core.SharedFeedGate
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
 import app.antiscroll.data.StatsRepository
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
 class AntiscrollService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val detector = FeedDetector()
+    private val sharedGate = SharedFeedGate()
     private val tracker = SessionTracker()
     private lateinit var overlay: BlockOverlay
     private lateinit var notifier: Notifier
@@ -86,7 +88,13 @@ class AntiscrollService : AccessibilityService() {
                 if (MonitoredApp.fromPackage(event.packageName) == null) return
                 scan(force = true)
                 val dy = if (Build.VERSION.SDK_INT >= 28) event.scrollDeltaY else 0
-                if (current is Detection.ShortFeed && detector.isVideoSwipe(dy, screenHeight())) tracker.onSwipe()
+                if (current is Detection.ShortFeed && detector.isVideoSwipe(dy, screenHeight())) {
+                    tracker.onSwipe()
+                    if ((current as Detection.ShortFeed).shared) {
+                        current = sharedGate.onVideoSwipe(current)
+                        apply(tracker.update(now(), current))
+                    }
+                }
             }
         }
     }
@@ -102,7 +110,8 @@ class AntiscrollService : AccessibilityService() {
         if (MonitoredApp.fromPackage(pkg) != null) {
             pager = collect(root, ids, screenHeight())
         }
-        current = detector.detect(ScreenSnapshot(pkg, ids, pager), settings.enabledApps)
+        val snapshot = ScreenSnapshot(pkg, ids, pager)
+        current = sharedGate.apply(snapshot, detector.detect(snapshot, settings.enabledApps))
         LiveStatus.set { it.copy(detection = current, lastViewIds = ids.sorted().take(40)) }
         apply(tracker.update(t, current))
     }
