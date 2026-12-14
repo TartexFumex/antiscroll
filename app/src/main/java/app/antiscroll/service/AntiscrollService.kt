@@ -8,6 +8,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import app.antiscroll.core.Action
 import app.antiscroll.core.Detection
+import app.antiscroll.core.EjectSequencer
+import app.antiscroll.core.GlobalStep
 import app.antiscroll.core.FeedDetector
 import app.antiscroll.core.Limits
 import app.antiscroll.core.MonitoredApp
@@ -38,7 +40,7 @@ class AntiscrollService : AccessibilityService() {
     private var settings = Settings()
     private var current: Detection = Detection.Ignored
     private var lastScanAt = 0L
-    private var lastEjectAt = 0L
+    private val ejector = EjectSequencer()
     private lateinit var stats: StatsRepository
     private var lastSaved: app.antiscroll.core.DayStats? = null
 
@@ -133,11 +135,12 @@ class AntiscrollService : AccessibilityService() {
             is Action.Warn -> notifier.warn(action.remainingMs, action.app)
             is Action.Eject -> {
                 if (overlay.isShowing) overlay.hide()
-                val t = now()
-                // Le flux reste à l'écran le temps que l'accueil s'affiche : pas plus d'un retour par seconde.
-                if (action.entered || t - lastEjectAt >= Limits.SECOND) {
-                    lastEjectAt = t
-                    performGlobalAction(GLOBAL_ACTION_HOME)
+                // « Retour » puis « accueil » : un accueil direct met la vidéo YouTube en popup.
+                ejector.onEject(now(), action.entered).forEach { (delayMs, step) ->
+                    scope.launch {
+                        if (delayMs > 0) delay(delayMs)
+                        performGlobalAction(if (step == GlobalStep.BACK) GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)
+                    }
                 }
                 if (action.entered) {
                     Toast.makeText(this, "Mode hardcore : ${action.app.feedLabel} fermé.", Toast.LENGTH_SHORT).show()
