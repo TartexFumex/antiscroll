@@ -4,8 +4,8 @@ import kotlin.math.abs
 
 /**
  * Mode hardcore : mesure le scroll dans le fil d'accueil des applis surveillées (fil Instagram,
- * accueil YouTube). Au-delà de [budgetMs] passées sur le fil, il est fermé ; il le reste à
- * chaque nouveau scroll tant qu'on n'a pas arrêté de scroller pendant [restMs].
+ * accueil YouTube). Au-delà de [budgetMs] passées sur le fil, il est fermé. Le compteur repart
+ * de zéro à chaque ouverture de l'appli (ou après [restMs] sans scroller le fil).
  *
  * Le temps entre deux défilements compte tant qu'il reste sous [gapMs] : lire les posts en
  * faisant défiler le fil consomme le budget. Une pause plus longue (story, message, vidéo
@@ -13,9 +13,7 @@ import kotlin.math.abs
  *
  * Seuls les vrais défilements comptent : les événements qu'envoie l'appli en s'ouvrant
  * (chargement, retour en haut du fil) sont ignorés pendant [openingMs], et quand l'appli donne
- * la position dans la liste, il faut que le fil ait bougé d'au moins un post. Une fois le budget
- * épuisé, on peut donc toujours rouvrir l'appli (stories, messages…) : seul un vrai défilement
- * du fil la referme.
+ * la position dans la liste, il faut que le fil ait bougé (autre post, ou post qui glisse).
  */
 class FeedScrollMeter(
     var budgetMs: Long = 2 * Limits.MINUTE,
@@ -41,9 +39,12 @@ class FeedScrollMeter(
     /** Budget épuisé : le prochain vrai défilement du fil le fermera. */
     val isExhausted: Boolean get() = exhausted
 
-    /** L'appli vient d'être (r)ouverte : sa position dans le fil n'est plus connue. */
+    /** L'appli vient d'être (r)ouverte : nouveau compteur, position dans le fil inconnue. */
     fun onAppOpened(nowMs: Long) {
         openedAtMs = nowMs
+        activeMs = 0
+        exhausted = false
+        lastScrollMs = null
         lastPosition = -1
         lastEnd = -1
         lastOffset = null

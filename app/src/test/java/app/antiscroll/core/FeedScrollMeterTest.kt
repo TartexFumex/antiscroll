@@ -89,47 +89,27 @@ class FeedScrollMeterTest {
         assertEquals(0L, m.activeMs)
     }
 
-    @Test fun `once over budget the app can be reopened`() {
+    @Test fun `reopening the app gives the budget back`() {
         val m = FeedScrollMeter(budgetMs = MINUTE)
         m.scroll(0, MINUTE)
         assertTrue(m.isExhausted)
-        // Réouverture : l'appli envoie des défilements en s'affichant (chargement, retour en haut).
-        val open = 3 * MINUTE
+        val open = 2 * MINUTE
         m.onAppOpened(open)
+        assertFalse(m.isExhausted)
+        assertEquals(0L, m.activeMs)
+        // L'appli s'affiche (défilements automatiques), puis on fait défiler le fil.
         assertFalse(m.onScroll(open + 100, position = 0))
-        assertFalse(m.onScroll(open + 1_500))
-        // Ensuite, tant que le fil ne bouge pas (stories, messages…), rien ne se ferme.
-        assertFalse(m.onScroll(open + 5 * SECOND, position = 0))
-        assertFalse(m.onScroll(open + 6 * SECOND, position = 0))
-        // Faire défiler le fil le referme.
-        assertTrue(m.onScroll(open + 8 * SECOND, position = 1))
+        assertFalse(m.onScroll(open + 3 * SECOND, position = 1))
+        assertEquals(SECOND, m.activeMs)
     }
 
-    @Test fun `reopening where the feed was left does not close it`() {
+    @Test fun `without a position scrolls after opening count`() {
         val m = FeedScrollMeter(budgetMs = MINUTE)
-        var t = 0L
-        var i = 0
-        while (t <= MINUTE) { m.onScroll(t, position = i++ / 3); t += 300 }
-        m.onAppOpened(2 * MINUTE)
-        assertFalse(m.onScroll(2 * MINUTE + 3 * SECOND, position = 40))
-        assertTrue(m.onScroll(2 * MINUTE + 4 * SECOND, position = 41))
-    }
-
-    @Test fun `without a position any scroll after opening closes the feed`() {
-        val m = FeedScrollMeter(budgetMs = MINUTE)
-        m.scroll(0, MINUTE)
-        m.onAppOpened(2 * MINUTE)
-        assertFalse(m.onScroll(2 * MINUTE + 500))
-        assertTrue(m.onScroll(2 * MINUTE + 3 * SECOND))
-        assertTrue(m.onScroll(2 * MINUTE + 4 * SECOND, deltaY = 600))
-    }
-
-    @Test fun `ignored scrolls do not delay the rest`() {
-        val m = FeedScrollMeter(budgetMs = MINUTE)
-        m.scroll(0, MINUTE)
-        // Rouvrir l'appli souvent sans faire défiler le fil ne repousse pas la fin de la pause.
-        for (k in 2..10) { m.onAppOpened(k * MINUTE); m.onScroll(k * MINUTE + 100, position = 0) }
-        assertFalse(m.onScroll(12 * MINUTE, position = 5))
+        m.onAppOpened(0)
+        m.onScroll(500)
+        assertEquals(0L, m.activeMs)
+        m.onScroll(3 * SECOND)
+        assertEquals(SECOND, m.activeMs)
     }
 
     @Test fun `a long rest gives the budget back`() {
