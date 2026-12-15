@@ -141,7 +141,11 @@ class AntiscrollService : AccessibilityService() {
         event.source?.getBoundsInScreen(r)
         if (!FeedScrollMeter.isFeedScroll(dx, dy, r.height(), screenHeight())) return
         val t = now()
-        if (!feedMeter.onScroll(t, event.fromIndex, dy, event.toIndex)) return
+        // Haut du premier post visible : bouge quand le fil défile, pas quand une vidéo se lance.
+        val offset = event.source?.getChild(0)?.let { c -> Rect().also(c::getBoundsInScreen).top }
+        val close = feedMeter.onScroll(t, event.fromIndex, dy, event.toIndex, offset)
+        LiveStatus.set { it.copy(feedUsedMs = feedMeter.activeMs) }
+        if (!close) return
         val first = t - lastFeedCloseAt > 3 * Limits.SECOND
         if (first) {
             lastFeedCloseAt = t

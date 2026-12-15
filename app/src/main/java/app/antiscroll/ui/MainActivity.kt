@@ -94,7 +94,7 @@ private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, u
             1 -> AppsScreen(settings, serviceEnabled, live.detection, { app, on ->
                 update { s -> s.copy(enabledApps = if (on) s.enabledApps + app else s.enabledApps - app) }
             }, openA11y)
-            else -> LimitsScreen(settings, update)
+            else -> LimitsScreen(settings, live.feedUsedMs, update)
         }
     }
 }

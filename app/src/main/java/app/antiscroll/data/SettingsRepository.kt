@@ -21,8 +21,8 @@ data class Settings(
     val warnEnabled: Boolean = true,
     /** Ferme Shorts, Reels et TikTok dès l'ouverture ; les curseurs de temps sont alors inactifs. */
     val hardcore: Boolean = false,
-    /** Mode hardcore : minutes de scroll autorisées dans le fil d'accueil. */
-    val feedScrollMinutes: Int = 2,
+    /** Mode hardcore : secondes autorisées dans le fil d'accueil. */
+    val feedScrollSeconds: Int = 120,
 ) {
     fun toLimits() = Limits(
         sessionMaxMs = sessionMinutes * Limits.MINUTE,
@@ -30,12 +30,12 @@ data class Settings(
         dailyCapMs = dailyCapMinutes.takeIf { it > 0 }?.let { it * Limits.MINUTE },
         warnEnabled = warnEnabled,
         hardcore = hardcore,
-        feedScrollBudgetMs = feedScrollMinutes * Limits.MINUTE,
+        feedScrollBudgetMs = feedScrollSeconds * Limits.SECOND,
     )
 
     companion object {
         val COOLDOWN_CHOICES = listOf(2, 5, 15, 30)
-        val FEED_SCROLL_CHOICES = listOf(1, 2, 5)
+        val FEED_SCROLL_CHOICES = listOf(15, 30, 60, 120, 300)
     }
 }
 
@@ -49,7 +49,9 @@ class SettingsRepository(private val context: Context) {
         val daily = intPreferencesKey("daily_cap_min")
         val warn = booleanPreferencesKey("warn")
         val hardcore = booleanPreferencesKey("hardcore")
-        val feedScroll = intPreferencesKey("feed_scroll_min")
+        /** Ancien réglage en minutes (v0.1.4), repris s'il n'y a pas encore de réglage en secondes. */
+        val feedScrollOldMinutes = intPreferencesKey("feed_scroll_min")
+        val feedScroll = intPreferencesKey("feed_scroll_s")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
@@ -63,7 +65,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.daily] = s.dailyCapMinutes
             prefs[K.warn] = s.warnEnabled
             prefs[K.hardcore] = s.hardcore
-            prefs[K.feedScroll] = s.feedScrollMinutes
+            prefs[K.feedScroll] = s.feedScrollSeconds
         }
     }
 
@@ -77,7 +79,7 @@ class SettingsRepository(private val context: Context) {
             dailyCapMinutes = this[K.daily] ?: d.dailyCapMinutes,
             warnEnabled = this[K.warn] ?: d.warnEnabled,
             hardcore = this[K.hardcore] ?: d.hardcore,
-            feedScrollMinutes = this[K.feedScroll] ?: d.feedScrollMinutes,
+            feedScrollSeconds = this[K.feedScroll] ?: this[K.feedScrollOldMinutes]?.let { it * 60 } ?: d.feedScrollSeconds,
         )
     }
 }

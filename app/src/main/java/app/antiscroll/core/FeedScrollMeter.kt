@@ -26,6 +26,8 @@ class FeedScrollMeter(
     private val restMs: Long = 10 * Limits.MINUTE,
     /** Après l'ouverture de l'appli, ses défilements automatiques ne referment pas le fil. */
     private val openingMs: Long = 2 * Limits.SECOND,
+    /** Déplacement du premier post visible au-delà duquel le fil a vraiment bougé. */
+    private val minMovePx: Int = 24,
 ) {
     var activeMs = 0L
         private set
@@ -34,6 +36,7 @@ class FeedScrollMeter(
     private var openedAtMs: Long? = null
     private var lastPosition = -1
     private var lastEnd = -1
+    private var lastOffset: Int? = null
 
     /** Budget épuisé : le prochain vrai défilement du fil le fermera. */
     val isExhausted: Boolean get() = exhausted
@@ -43,6 +46,7 @@ class FeedScrollMeter(
         openedAtMs = nowMs
         lastPosition = -1
         lastEnd = -1
+        lastOffset = null
     }
 
     /**
@@ -51,8 +55,9 @@ class FeedScrollMeter(
      * @param position premier élément visible de la liste, -1 si inconnu
      * @param deltaY distance verticale, 0 si inconnue
      * @param end dernier élément visible de la liste, -1 si inconnu
+     * @param offset haut du premier post visible à l'écran (px), null si inconnu
      */
-    fun onScroll(nowMs: Long, position: Int = -1, deltaY: Int = 0, end: Int = -1): Boolean {
+    fun onScroll(nowMs: Long, position: Int = -1, deltaY: Int = 0, end: Int = -1, offset: Int? = null): Boolean {
         val last = lastScrollMs
         if (last != null && nowMs - last > restMs) {
             activeMs = 0
@@ -63,16 +68,20 @@ class FeedScrollMeter(
         if (opened != null && nowMs - opened < openingMs) {
             if (position >= 0) lastPosition = position
             if (end >= 0) lastEnd = end
+            if (offset != null) lastOffset = offset
             return false
         }
         val previous = lastPosition
         val previousEnd = lastEnd
         if (position >= 0) lastPosition = position
         if (end >= 0) lastEnd = end
+        val previousOffset = lastOffset
+        if (offset != null) lastOffset = offset
         // Position connue mais inchangée : l'appli bouge toute seule (vidéo, mise en page),
         // le fil n'a pas défilé d'un post.
         val endMoved = end >= 0 && previousEnd >= 0 && end != previousEnd
-        if (deltaY == 0 && position >= 0 && (previous < 0 || position == previous) && !endMoved) return false
+        val slid = offset != null && previousOffset != null && abs(offset - previousOffset) >= minMovePx
+        if (deltaY == 0 && position >= 0 && (previous < 0 || position == previous) && !endMoved && !slid) return false
         if (exhausted) {
             lastScrollMs = nowMs
             return true

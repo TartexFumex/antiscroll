@@ -53,6 +53,19 @@ class FeedScrollMeterTest {
         assertEquals(10 * SECOND, m.activeMs)
     }
 
+    @Test fun `the first post sliding on screen is a scroll`() {
+        val m = FeedScrollMeter(budgetMs = MINUTE)
+        m.onScroll(0, position = 4, end = 5, offset = 300)
+        // La vidéo se lance : rien ne bouge.
+        m.onScroll(SECOND, position = 4, end = 5, offset = 300)
+        assertEquals(0L, m.activeMs)
+        // On fait glisser le post de 200 px : c'est du scroll.
+        m.onScroll(2 * SECOND, position = 4, end = 5, offset = 100)
+        assertEquals(SECOND, m.activeMs)
+        m.onScroll(3 * SECOND, position = 4, end = 5, offset = 90)
+        assertEquals(SECOND, m.activeMs)
+    }
+
     @Test fun `once over budget every new scroll closes again`() {
         val m = FeedScrollMeter(budgetMs = MINUTE)
         m.scroll(0, MINUTE)

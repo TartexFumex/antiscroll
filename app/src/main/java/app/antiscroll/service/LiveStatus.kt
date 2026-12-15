@@ -11,6 +11,8 @@ data class Live(
     val detection: Detection = Detection.Ignored,
     val tracker: TrackerState = TrackerState(),
     val lastViewIds: List<String> = emptyList(),
+    /** Mode hardcore : temps compté sur le fil d'accueil. */
+    val feedUsedMs: Long = 0,
 )
 
 object LiveStatus {

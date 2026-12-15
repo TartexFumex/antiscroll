@@ -205,7 +205,20 @@ class ScreensTest {
         rule.onNodeWithText("Scroll du fil d'accueil").assertIsDisplayed()
         rule.onNodeWithText("Stories, messages et vidéos regardées ne comptent pas.").assertIsDisplayed()
         rule.onNodeWithText("5 min").performClick()
-        assertEquals(5, settings.feedScrollMinutes)
+        assertEquals(300, settings.feedScrollSeconds)
+        rule.onNodeWithText("30 s").performClick()
+        assertEquals(30, settings.feedScrollSeconds)
+        rule.onNodeWithText("15 s").performClick()
+        assertEquals(15, settings.feedScrollSeconds)
+    }
+
+    @Test fun `hardcore shows the feed time used`() {
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                AntiscrollApp(2, {}) { LimitsScreen(Settings(hardcore = true, feedScrollSeconds = 60), feedUsedMs = 42_500) {} }
+            }
+        }
+        rule.onNodeWithText("Utilisé : 42 s sur 1 min").assertIsDisplayed()
     }
 
     @Test fun `feed scroll time is hidden without hardcore`() {

@@ -1,6 +1,7 @@
 package app.antiscroll.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,7 @@ import app.antiscroll.core.Limits
 import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.TrackerState
 import app.antiscroll.core.formatMinutes
+import app.antiscroll.core.formatShortDuration
 import app.antiscroll.data.Settings
 
 /* ---------- Accueil ---------- */
@@ -168,10 +170,14 @@ fun detectionLabel(d: Detection): String = when (d) {
 
 /* ---------- Limites ---------- */
 
+/** Compteur en direct du temps passé sur le fil. */
+fun feedUsedText(usedMs: Long, budgetSeconds: Int): String =
+    "Utilisé : ${formatShortDuration((usedMs / Limits.SECOND).toInt().coerceAtMost(budgetSeconds))} sur ${formatShortDuration(budgetSeconds)}"
+
 const val HARDCORE_ON_TEXT = "Shorts, Reels et TikTok se ferment dès l'ouverture, et le fil d'accueil après trop de scroll. Les limites de temps ci-dessous ne servent plus."
 
 @Composable
-fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
+fun LimitsScreen(settings: Settings, feedUsedMs: Long = 0, onChange: ((Settings) -> Settings) -> Unit) {
     val p = LocalPalette.current
     val timed = !settings.hardcore
     ScreenTitle("Limites")
@@ -185,13 +191,18 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
             else "Ferme Shorts, Reels et TikTok dès leur ouverture, sans compte à rebours.",
         )
         if (settings.hardcore) {
-            LabelValueRow("Scroll du fil d'accueil", "${settings.feedScrollMinutes} min")
-            Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Settings.FEED_SCROLL_CHOICES.forEach { m ->
-                    Chip("$m min", settings.feedScrollMinutes == m) { onChange { it.copy(feedScrollMinutes = m) } }
+            LabelValueRow("Scroll du fil d'accueil", formatShortDuration(settings.feedScrollSeconds))
+            // Cinq choix : la rangée défile si l'écran est trop étroit.
+            Row(
+                Modifier.padding(top = 2.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Settings.FEED_SCROLL_CHOICES.forEach { s ->
+                    Chip(formatShortDuration(s), settings.feedScrollSeconds == s) { onChange { it.copy(feedScrollSeconds = s) } }
                 }
             }
             SmallText("Stories, messages et vidéos regardées ne comptent pas.", size = 12.sp)
+            SmallText(feedUsedText(feedUsedMs, settings.feedScrollSeconds), size = 12.sp)
         }
     }
     AsCard(dimmed = !timed) {
