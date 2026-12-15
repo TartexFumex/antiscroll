@@ -37,3 +37,24 @@ fun lastSevenDays(history: Collection<DayStats>, today: Long): List<DayStats> {
 /** Ne garde que les [keep] derniers jours, pour borner le stockage. */
 fun pruneHistory(history: Collection<DayStats>, today: Long, keep: Int = 30): List<DayStats> =
     history.filter { it.epochDay > today - keep && it.epochDay <= today }.sortedBy { it.epochDay }
+
+/** Ce que l'écran d'accueil affiche : la journée en cours et les 7 derniers jours. */
+data class TodayView(val today: TrackerState, val week: List<DayStats>)
+
+/**
+ * Fusionne l'état en direct du service et l'historique enregistré.
+ *
+ * Le direct ([live]) prime quand il concerne bien aujourd'hui. Sinon (service arrêté, ou pas
+ * encore relu ses stats après un redémarrage), on affiche la dernière sauvegarde du jour.
+ */
+fun todayView(live: TrackerState, history: Collection<DayStats>, today: Long): TodayView {
+    val liveDay = live.toDayStats()?.takeIf { it.epochDay == today }
+    val savedDay = history.find { it.epochDay == today }
+    val week = lastSevenDays(history.filter { it.epochDay != today } + listOfNotNull(liveDay ?: savedDay), today)
+    val todayState = if (liveDay != null) live else live.copy(
+        todayMs = savedDay?.totalMs ?: 0,
+        todayByApp = savedDay?.byApp.orEmpty(),
+        blocksToday = savedDay?.blocks ?: 0,
+    )
+    return TodayView(todayState, week)
+}

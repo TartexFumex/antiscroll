@@ -120,17 +120,9 @@ class SessionTrackerTest {
     @Test fun `counters reset on a new day`() {
         val tr = tracker()
         tr.run(0, 5 * MINUTE, reels)
-        tr.onSwipe()
         tr.update(24 * 60 * MINUTE + SECOND, home)
         assertEquals(0, tr.state.todayMs)
-        assertEquals(0, tr.state.swipesToday)
-    }
-
-    @Test fun `swipes are only counted in the feed`() {
-        val tr = tracker()
-        tr.update(0, dms); tr.onSwipe()
-        tr.update(SECOND, reels); tr.onSwipe(); tr.onSwipe()
-        assertEquals(2, tr.state.swipesToday)
+        assertEquals(emptyMap<MonitoredApp, Long>(), tr.state.todayByApp)
     }
 
     @Test fun `time is split per app`() {

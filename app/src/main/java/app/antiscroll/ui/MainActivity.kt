@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.antiscroll.core.UpdateController
-import app.antiscroll.core.lastSevenDays
+import app.antiscroll.core.todayView
 import app.antiscroll.data.GithubUpdates
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
@@ -65,10 +66,10 @@ fun isServiceEnabled(context: Context): Boolean {
     return enabled.split(':').any { it.equals(me, ignoreCase = true) }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, updates: UpdateController, installedVersion: String) {
     val ctx = LocalContext.current
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     var serviceEnabled by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) { serviceEnabled = isServiceEnabled(ctx); updates.onResume(); onPauseOrDispose {} }
     val updateState by updates.state.collectAsStateWithLifecycle()
@@ -79,22 +80,15 @@ private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, u
     val update: ((Settings) -> Settings) -> Unit = { t -> scope.launch { settingsRepo.update(t) } }
     val openA11y = { ctx.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
-    // Aujourd'hui : la valeur en direct du service prime sur la dernière sauvegarde.
-    val today = LocalDate.now().toEpochDay()
-    val todayLive = live.tracker.toDayStats()?.takeIf { it.epochDay == today }
-    val week = lastSevenDays(history.filter { it.epochDay != today } + listOfNotNull(todayLive ?: history.find { it.epochDay == today }), today)
-    val todayState = if (todayLive != null) live.tracker else {
-        val saved = history.find { it.epochDay == today }
-        live.tracker.copy(todayMs = saved?.totalMs ?: 0, todayByApp = saved?.byApp.orEmpty(), blocksToday = saved?.blocks ?: 0)
-    }
+    val (todayState, week) = todayView(live.tracker, history, LocalDate.now().toEpochDay())
 
     AntiscrollApp(tab, { tab = it }, banner = { UpdateBanner(updateState, installedVersion, updates::update, updates::dismiss) }) {
         when (tab) {
-            0 -> HomeScreen(todayState, week, settings, serviceEnabled, openA11y)
-            1 -> AppsScreen(settings, serviceEnabled, live.detection, { app, on ->
+            TAB_HOME -> HomeScreen(todayState, week, settings, serviceEnabled, openA11y)
+            TAB_APPS -> AppsScreen(settings, serviceEnabled, live.detection, { app, on ->
                 update { s -> s.copy(enabledApps = if (on) s.enabledApps + app else s.enabledApps - app) }
             }, openA11y)
-            else -> LimitsScreen(settings, update)
+            else -> LimitsScreen(settings, update) // TAB_LIMITS
         }
     }
 }

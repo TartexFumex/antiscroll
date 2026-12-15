@@ -4,20 +4,21 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import app.antiscroll.core.Action
+import app.antiscroll.core.DayStats
 import app.antiscroll.core.Detection
 import app.antiscroll.core.DetectionRules
-import app.antiscroll.core.FeedScrollMeter
 import app.antiscroll.core.EjectSequencer
-import app.antiscroll.core.GlobalStep
 import app.antiscroll.core.FeedDetector
+import app.antiscroll.core.FeedScrollMeter
+import app.antiscroll.core.GlobalStep
 import app.antiscroll.core.Limits
 import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.ScreenSnapshot
 import app.antiscroll.core.SessionTracker
 import app.antiscroll.core.SharedFeedGate
+import app.antiscroll.core.TimedStep
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
 import app.antiscroll.data.StatsRepository
@@ -30,36 +31,49 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Lit uniquement le nom de l'appli au premier plan et les identifiants techniques des vues
- * (jamais le texte affiché) pour savoir si l'on est dans un flux de vidéos courtes.
+ * Le service d'accessibilité : le seul composant qui voit les autres applis.
+ *
+ * Il lit uniquement le nom de l'appli au premier plan et les identifiants techniques des vues
+ * (jamais le texte affiché). Il ne prend aucune décision lui-même : il traduit les événements
+ * Android en appels aux classes de `core/` (détection, temps, fermeture), puis exécute l'[Action]
+ * qu'elles renvoient (notification, écran de blocage, gestes « retour » / « accueil »).
+ *
+ * Voir ARCHITECTURE.md pour le déroulé complet.
  */
 class AntiscrollService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val detector = FeedDetector()
-    private val sharedGate = SharedFeedGate()
+
+    // Logique (core/), sans dépendance à Android.
     private val rules = DetectionRules.DEFAULT
+    private val detector = FeedDetector(rules)
+    private val screenReader = ScreenReader(detector)
+    private val sharedGate = SharedFeedGate(rules)
     private val feedMeter = FeedScrollMeter()
-    /** Ids de l'écran affiché, pour savoir si un défilement est du scroll de fil. */
-    private var screenIds: Set<String> = emptySet()
     private val tracker = SessionTracker()
+    private val ejector = EjectSequencer()
+
+    // Sorties vers Android, créées à la connexion du service.
     private lateinit var overlay: BlockOverlay
     private lateinit var notifier: Notifier
+    private lateinit var stats: StatsRepository
 
     private var settings = Settings()
+    /** Dernière détection : flux de vidéos courtes, autre écran d'une appli surveillée, ou rien. */
     private var current: Detection = Detection.Ignored
+    /** Ids de l'écran affiché, pour savoir si un défilement est du scroll de fil. */
+    private var screenIds: Set<String> = emptySet()
     private var lastScanAt = 0L
-    private val ejector = EjectSequencer()
     private var lastFeedCloseAt = 0L
     /** Dernière appli au premier plan (hors volet des notifications), pour repérer une réouverture. */
     private var foregroundPkg: String? = null
-    private lateinit var stats: StatsRepository
-    private var lastSaved: app.antiscroll.core.DayStats? = null
+    private var lastSaved: DayStats? = null
 
     override fun onServiceConnected() {
         overlay = BlockOverlay(this)
         notifier = Notifier(this)
         stats = StatsRepository(applicationContext)
         LiveStatus.set { it.copy(serviceRunning = true) }
+        // Reprend les compteurs du jour (le service peut être tué et relancé par Android).
         scope.launch {
             stats.day(LocalDate.now().toEpochDay())?.let { tracker.restore(it, now()) }
             LiveStatus.set { it.copy(tracker = tracker.state) }
@@ -67,15 +81,16 @@ class AntiscrollService : AccessibilityService() {
         // Sauvegarde régulière des stats du jour (seulement si elles ont changé).
         scope.launch {
             while (true) {
-                delay(30 * Limits.SECOND)
+                delay(PERSIST_EVERY_MS)
                 persist()
             }
         }
         scope.launch {
             SettingsRepository(applicationContext).settings.collect {
                 settings = it
-                tracker.limits = it.toLimits()
-                feedMeter.budgetMs = it.toLimits().feedScrollBudgetMs
+                val limits = it.toLimits()
+                tracker.limits = limits
+                feedMeter.budgetMs = limits.feedScrollBudgetMs
             }
         }
         // Le temps passe aussi quand on regarde une vidéo sans scroller : on compte chaque seconde.
@@ -89,63 +104,60 @@ class AntiscrollService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.packageName?.toString() == packageName) return
+        val monitored = MonitoredApp.fromPackage(event.packageName) != null
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> scan(force = true)
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-                if (MonitoredApp.fromPackage(event.packageName) != null) scan(force = false)
-            }
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
-                if (MonitoredApp.fromPackage(event.packageName) == null) return
-                scan(force = true)
-                val dy = if (Build.VERSION.SDK_INT >= 28) event.scrollDeltaY else 0
-                if (current is Detection.ShortFeed && detector.isVideoSwipe(dy, screenHeight())) tracker.onSwipe()
-                // Vidéo envoyée : défiler vers une autre vidéo la termine.
-                checkFeedScroll(event)
-                if (current is Detection.ShortFeed && sharedGate.onScroll(dy, event.fromIndex, screenHeight(), now())) {
-                    current = sharedGate.end(current)
-                    apply(tracker.update(now(), current))
-                }
-            }
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> if (monitored) scan(force = false)
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (monitored) onScrolled(event)
         }
     }
 
+    /** Relit l'écran et met à jour la détection. Hors [force], au plus une fois par [SCAN_THROTTLE_MS]. */
     private fun scan(force: Boolean) {
         val t = now()
-        if (!force && t - lastScanAt < 800) return
+        if (!force && t - lastScanAt < SCAN_THROTTLE_MS) return
         lastScanAt = t
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString()
-        if (pkg != null && pkg != "com.android.systemui" && pkg != foregroundPkg) {
+        val monitored = MonitoredApp.fromPackage(pkg) != null
+        if (pkg != null && pkg != DetectionRules.SYSTEM_UI_PACKAGE && pkg != foregroundPkg) {
             foregroundPkg = pkg
-            if (MonitoredApp.fromPackage(pkg) != null) feedMeter.onAppOpened(t)
+            if (monitored) feedMeter.onAppOpened(t)
         }
-        val ids = HashSet<String>()
-        var pager = false
-        if (MonitoredApp.fromPackage(pkg) != null) {
-            pager = collect(root, ids, screenHeight())
-        }
-        screenIds = ids
-        val snapshot = ScreenSnapshot(pkg, ids, pager)
+        // Les autres applis ne sont pas parcourues : seul leur nom de paquet compte.
+        val snapshot = if (monitored) screenReader.read(root, pkg, screenHeight()) else ScreenSnapshot(pkg)
+        screenIds = snapshot.viewIds
         current = sharedGate.apply(snapshot, detector.detect(snapshot, settings.enabledApps), t)
-        LiveStatus.set { it.copy(detection = current, lastViewIds = ids.sorted().take(40)) }
+        LiveStatus.set { it.copy(detection = current) }
         apply(tracker.update(t, current))
+    }
+
+    private fun onScrolled(event: AccessibilityEvent) {
+        scan(force = true)
+        checkFeedScroll(event)
+        // Vidéo envoyée en message : défiler vers une autre vidéo la termine.
+        if (current is Detection.ShortFeed &&
+            sharedGate.onScroll(event.scrollDeltaYCompat(), event.fromIndex, screenHeight(), now())
+        ) {
+            current = sharedGate.end(current)
+            apply(tracker.update(now(), current))
+        }
     }
 
     /** Mode hardcore : trop de scroll dans le fil d'accueil (Instagram, YouTube) le ferme aussi. */
     private fun checkFeedScroll(event: AccessibilityEvent) {
         val screen = current as? Detection.OtherScreen ?: return
         if (!settings.hardcore || !rules.isScrollableFeedScreen(screenIds)) return
-        val dx = if (Build.VERSION.SDK_INT >= 28) event.scrollDeltaX else 0
-        val dy = if (Build.VERSION.SDK_INT >= 28) event.scrollDeltaY else 0
-        val r = Rect()
-        event.source?.getBoundsInScreen(r)
-        if (!FeedScrollMeter.isFeedScroll(dx, dy, r.height(), screenHeight())) return
+        val dy = event.scrollDeltaYCompat()
+        val sourceBounds = Rect()
+        event.source?.getBoundsInScreen(sourceBounds)
+        if (!FeedScrollMeter.isFeedScroll(event.scrollDeltaXCompat(), dy, sourceBounds.height(), screenHeight())) return
         val t = now()
         // Haut du premier post visible : bouge quand le fil défile, pas quand une vidéo se lance.
         val offset = event.source?.getChild(0)?.let { c -> Rect().also(c::getBoundsInScreen).top }
-        val close = feedMeter.onScroll(t, event.fromIndex, dy, event.toIndex, offset)
-        if (!close) return
-        val first = t - lastFeedCloseAt > 3 * Limits.SECOND
+        if (!feedMeter.onScroll(t, event.fromIndex, dy, event.toIndex, offset)) return
+        // Le fil reste fermé tant qu'on insiste ; un seul message et un seul blocage compté par salve.
+        val first = t - lastFeedCloseAt > FEED_CLOSE_TOAST_GAP_MS
         if (first) {
             lastFeedCloseAt = t
             tracker.onFeedClosed(t)
@@ -156,31 +168,7 @@ class AntiscrollService : AccessibilityService() {
         LiveStatus.set { it.copy(tracker = tracker.state) }
     }
 
-    /** Parcours borné de l'arbre : ids des vues + présence d'un pager vertical plein écran. */
-    private fun collect(root: AccessibilityNodeInfo, ids: MutableSet<String>, screenH: Int): Boolean {
-        var pager = false
-        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
-        val r = Rect()
-        var visited = 0
-        while (queue.isNotEmpty() && visited < 400) {
-            val n = queue.removeFirst()
-            visited++
-            // Un écran gardé en arrière-plan (ex. Shorts après « retour ») reste dans l'arbre, invisible :
-            // on l'ignore, sinon l'accueil de YouTube passerait pour un flux.
-            if (!n.isVisibleToUser) continue
-            n.viewIdResourceName?.let(ids::add)
-            if (!pager && n.isScrollable && screenH > 0) {
-                n.getBoundsInScreen(r)
-                pager = detector.isShortsPager(
-                    n.className?.toString(), r.height(), screenH,
-                    n.actionList.any { it.id == android.R.id.accessibilityActionScrollDown },
-                )
-            }
-            for (i in 0 until n.childCount) n.getChild(i)?.let(queue::add)
-        }
-        return pager
-    }
-
+    /** Exécute la décision du [SessionTracker]. */
     private fun apply(action: Action) {
         when (action) {
             Action.None -> if (overlay.isShowing && tracker.state.blockedUntilMs == null) overlay.hide()
@@ -222,7 +210,7 @@ class AntiscrollService : AccessibilityService() {
         LiveStatus.set { it.copy(tracker = tracker.state) }
     }
 
-    private fun runSteps(steps: List<app.antiscroll.core.TimedStep>) {
+    private fun runSteps(steps: List<TimedStep>) {
         steps.forEach { (delayMs, step) ->
             scope.launch {
                 if (delayMs > 0) delay(delayMs)
@@ -241,6 +229,10 @@ class AntiscrollService : AccessibilityService() {
     private fun screenHeight() = resources.displayMetrics.heightPixels
     private fun now() = System.currentTimeMillis()
 
+    /** Distance de défilement ; Android ne la donne qu'à partir de la version 9 (API 28), 0 sinon. */
+    private fun AccessibilityEvent.scrollDeltaYCompat() = if (Build.VERSION.SDK_INT >= 28) scrollDeltaY else 0
+    private fun AccessibilityEvent.scrollDeltaXCompat() = if (Build.VERSION.SDK_INT >= 28) scrollDeltaX else 0
+
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
@@ -248,5 +240,13 @@ class AntiscrollService : AccessibilityService() {
         LiveStatus.set { it.copy(serviceRunning = false) }
         scope.cancel()
         super.onDestroy()
+    }
+
+    private companion object {
+        /** Les changements de contenu arrivent en rafale : on ne relit l'écran qu'à ce rythme. */
+        const val SCAN_THROTTLE_MS = 800L
+        const val PERSIST_EVERY_MS = 30 * Limits.SECOND
+        /** Fil d'accueil fermé de nouveau dans ce délai = même salve de scroll. */
+        const val FEED_CLOSE_TOAST_GAP_MS = 3 * Limits.SECOND
     }
 }

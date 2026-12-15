@@ -25,6 +25,9 @@ data class DetectionRules(
         viewIds.none { it in notFeedViewIds || it in messageViewIds }
 
     companion object {
+        /** Volet des notifications : il passe au premier plan sans qu'on quitte l'appli. */
+        const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+
         val MESSAGING_PACKAGES = setOf(
             "com.whatsapp", "com.whatsapp.w4b", "com.facebook.orca", "org.telegram.messenger",
             "org.thoughtcrime.securesms", "com.google.android.apps.messaging", "com.snapchat.android",

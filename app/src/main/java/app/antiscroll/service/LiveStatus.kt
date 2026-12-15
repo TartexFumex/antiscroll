@@ -10,7 +10,6 @@ data class Live(
     val serviceRunning: Boolean = false,
     val detection: Detection = Detection.Ignored,
     val tracker: TrackerState = TrackerState(),
-    val lastViewIds: List<String> = emptyList(),
 )
 
 object LiveStatus {

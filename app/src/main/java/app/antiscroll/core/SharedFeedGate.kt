@@ -70,6 +70,6 @@ class SharedFeedGate(
     }
 
     private companion object {
-        val TRANSIENT_PACKAGES = setOf("com.android.systemui")
+        val TRANSIENT_PACKAGES = setOf(DetectionRules.SYSTEM_UI_PACKAGE)
     }
 }

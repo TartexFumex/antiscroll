@@ -10,8 +10,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.antiscroll.R
+import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.warningText
 
+/** Alerte « bientôt la pause » (mode classique, à 80 % de la session). */
 class Notifier(private val context: Context) {
     private val channelId = "alerts"
 
@@ -22,7 +24,7 @@ class Notifier(private val context: Context) {
         }
     }
 
-    fun warn(remainingMs: Long, app: app.antiscroll.core.MonitoredApp) {
+    fun warn(remainingMs: Long, app: MonitoredApp) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return

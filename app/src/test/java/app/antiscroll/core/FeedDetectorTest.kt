@@ -69,11 +69,4 @@ class FeedDetectorTest {
         assertFalse(detector.isShortsPager("androidx.viewpager2.widget.ViewPager2", 2300, 2400, canScrollDown = false))
         assertFalse(detector.isShortsPager(null, 2300, 2400, canScrollDown = true))
     }
-
-    @Test fun `only large vertical scrolls are video swipes`() {
-        assertTrue(detector.isVideoSwipe(2000, 2400))
-        assertTrue(detector.isVideoSwipe(-1300, 2400))
-        assertFalse(detector.isVideoSwipe(300, 2400))
-        assertFalse(detector.isVideoSwipe(2000, 0))
-    }
 }
