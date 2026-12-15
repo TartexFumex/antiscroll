@@ -216,4 +216,17 @@ class ScreensTest {
         rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
         rule.onAllNodesWithText("Scroll du fil d'accueil").assertCountEquals(0)
     }
+
+    @Test fun `game mode toggle appears with hardcore and turns on`() {
+        var settings = Settings(hardcore = true)
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.onNodeWithText(PUZZLE_GAME_TEXT).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("puzzle-toggle").assertIsOff().performClick()
+        assertEquals(true, settings.puzzleGame)
+    }
+
+    @Test fun `game mode toggle is hidden without hardcore`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
+        rule.onAllNodesWithText("Mode jeu").assertCountEquals(0)
+    }
 }

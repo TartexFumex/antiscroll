@@ -51,12 +51,15 @@ lui-même n'a pas de tests automatisés : gardez-le aussi mince que possible.
 | `core/SessionTracker.kt` | compte le temps, décide alerte / blocage / fermeture (`Action`) |
 | `core/EjectSequencer.kt` | séquence de gestes pour fermer un flux (BACK puis HOME) |
 | `core/FeedScrollMeter.kt` | mode hardcore : budget de scroll du fil d'accueil |
+| `core/puzzle/` | mode jeu : les 5 casse-têtes (`Puzzles.kt`), règles d'une série (`PuzzleSeries.kt`), verrou des applis (`PuzzleLock.kt`) |
 | `core/Limits.kt` | durées et réglages utilisés par le tracker |
 | `core/DayStats.kt` | statistiques d'une journée, encodage pour le stockage, historique 30 jours, vue « aujourd'hui » de l'accueil |
 | `core/UpdateCheck.kt`, `core/UpdateController.kt` | comparaison de versions, machine à états de la mise à jour |
 | `service/AntiscrollService.kt` | colle Android ↔ `core/` |
 | `service/ScreenReader.kt` | parcours de l'arbre d'accessibilité → `ScreenSnapshot` |
-| `service/BlockOverlay.kt` | fenêtre plein écran `TYPE_ACCESSIBILITY_OVERLAY` qui affiche `BlockScreen` |
+| `service/OverlayWindow.kt` | fenêtre Compose plein écran `TYPE_ACCESSIBILITY_OVERLAY`, partagée par les deux écrans suivants |
+| `service/BlockOverlay.kt` | affiche `BlockScreen` (mode classique) |
+| `service/PuzzleOverlay.kt`, `ui/PuzzleScreen.kt` | mode jeu : écran des casse-têtes |
 | `data/SettingsRepository.kt` | `Settings` (ce que l'utilisateur règle) et leur conversion en `Limits` |
 | `data/GithubUpdates.kt` | requête à l'API GitHub, téléchargement, installation via `PackageInstaller` |
 | `data/InstallResultReceiver.kt` | réponse d'Android à l'installation, transmise au contrôleur |
@@ -144,6 +147,16 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
     `toIndex`, ou le haut du premier post qui bouge d'au moins 24 px) : une vidéo qui se lance
     dans le fil envoie aussi des événements de défilement.
 
+### Mode jeu (option du hardcore, désactivée par défaut)
+
+- Chaque fermeture hardcore (flux de vidéos courtes ou fil d'accueil) verrouille toutes les
+  applis surveillées (`PuzzleLock`), après 1 s pour laisser passer les gestes BACK/HOME.
+- Tant que c'est verrouillé, ouvrir une appli surveillée affiche `PuzzleGameScreen` par-dessus.
+- Une série = 3 casse-têtes de types différents tirés au hasard parmi 5 (calcul mental, suite
+  logique, mémoire de cases, nombres dans l'ordre, mot mélangé), 1 minute pour toute la série.
+  Erreur ou temps écoulé : nouvelle série. Réussite : verrou levé, l'appli est utilisable.
+- Le verrou vit dans le service (pas sauvegardé) : il saute si Android relance le service.
+
 ## Données et confidentialité
 
 - Le service ne lit **jamais le texte affiché**, seulement les noms de paquets et identifiants
@@ -173,6 +186,8 @@ installées ne verront plus les nouvelles versions.
 |---|---|
 | `core/*Test.kt` | logique pure, horloge simulée : détection, sessions, hardcore, vidéos envoyées, mises à jour |
 | `data/SettingsTest.kt` | conversion `Settings` → `Limits` |
+| `core/puzzle/*Test.kt` | génération des casse-têtes sur 500 tirages, règles de série, verrou |
+| `ui/PuzzleScreenTest.kt` | les 5 casse-têtes joués au doigt, erreur, minute écoulée |
 | `ui/ScreensTest.kt`, `ui/UpdateBannerTest.kt` | écrans Compose rendus avec Robolectric (pas de téléphone) |
 
 Non couvert : `AntiscrollService`, `BlockOverlay`, `GithubUpdates` et le vrai comportement de

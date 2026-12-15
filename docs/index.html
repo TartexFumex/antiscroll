@@ -91,6 +91,22 @@
   .legende b { display: block; color: var(--encre); font-size: 15px; }
 
   .hardcore { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  /* Mode jeu */
+  .jeu { display: grid; grid-template-columns: 1.3fr 1fr; gap: 32px; align-items: center; margin-top: 24px; background: var(--carte); border: 1px solid var(--sable-fonce); border-radius: var(--rayon); padding: 30px; }
+  .jeu h3 { margin: 12px 0 6px; font-size: 22px; line-height: 1.3; }
+  .jeu > div > p { margin: 0 0 16px; color: var(--doux); }
+  .jeux { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .jeux li { background: var(--canard-clair); color: var(--encre); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 15px; }
+  .ecran.casse-tete { background: #0F3D3E; justify-content: flex-start; align-items: stretch; text-align: left; gap: 10px; padding: 22px 16px; }
+  .casse-tete .haut { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: #C9D3CF; }
+  .casse-tete .chrono { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+  .casse-tete .chrono span { flex: 1; height: 6px; border-radius: 3px; background: #2C5B5B; overflow: hidden; }
+  .casse-tete .chrono span::before { content: ""; display: block; width: 85%; height: 100%; background: #6FC2B8; border-radius: 3px; }
+  .casse-tete .titre { font-size: 22px; font-weight: 800; }
+  .casse-tete .calcul { background: #1A4A4B; border: 1px solid #2C5B5B; border-radius: 16px; padding: 14px; text-align: center; font-size: 28px; font-weight: 800; }
+  .casse-tete .pave { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: auto; }
+  .casse-tete .pave span { background: #1A4A4B; border: 1px solid #2C5B5B; border-radius: 10px; padding: 7px 0; text-align: center; font-weight: 800; font-size: 15px; }
+  .casse-tete .pave span.ok { background: #6FC2B8; color: #0F3D3E; border-color: #6FC2B8; }
   .encadre { background: var(--encre); color: #EDEBE6; border-radius: var(--rayon); padding: 30px; }
   .encadre h3 { margin: 0 0 10px; font-size: 22px; color: #fff; }
   .encadre ul { margin: 0; padding-left: 20px; }
@@ -128,7 +144,15 @@
     .hero { grid-template-columns: 1fr; padding: 24px 22px 56px; gap: 40px; }
     .tel { width: 210px; }
     nav.liens { gap: 14px; font-size: 14px; }
-    .grille, .hardcore, .contrib { grid-template-columns: 1fr; }
+    .grille, .hardcore, .contrib, .jeu { grid-template-columns: 1fr; }
+    .jeu { padding: 24px; }
+    .ecran.casse-tete { padding: 16px 12px; gap: 7px; }
+    .casse-tete .haut { font-size: 9px; }
+    .casse-tete .chrono { font-size: 12px; }
+    .casse-tete .titre { font-size: 17px; }
+    .casse-tete .calcul { font-size: 22px; padding: 10px; }
+    .casse-tete .pave { gap: 4px; }
+    .casse-tete .pave span { padding: 4px 0; font-size: 12px; border-radius: 8px; }
     .legende { grid-template-columns: 1fr; }
     section { padding: 48px 0; }
   }
@@ -298,6 +322,30 @@
           <div class="pastille">✉</div>
           <h3>Les reels envoyés par tes amis restent lisibles</h3>
           <p>Un ami t'envoie un reel dans Instagram ou WhatsApp ? Tu peux le regarder. Antiscroll ferme la vidéo dès que tu swipes vers la suivante, ou au bout de 3 minutes au plus.</p>
+        </div>
+      </div>
+      <div class="jeu">
+        <div>
+          <div class="pastille">?</div>
+          <h3>Option : le mode jeu</h3>
+          <p>Quand le mode hardcore ferme une appli, toutes les applis surveillées restent verrouillées. Pour en rouvrir une, il faut réussir 3 casse-têtes tirés au hasard, en moins d'une minute. Assez pour casser le réflexe, pas assez pour t'agacer.</p>
+          <ul class="jeux">
+            <li>Calcul mental</li>
+            <li>Suite logique</li>
+            <li>Mémoire de cases</li>
+            <li>Nombres dans l'ordre</li>
+            <li>Mot mélangé</li>
+          </ul>
+          <p class="petit">Une erreur ou le temps écoulé, et c'est une nouvelle série. À activer sous le mode hardcore, dans l'onglet Limites.</p>
+        </div>
+        <div class="tel" aria-hidden="true">
+          <div class="ecran casse-tete">
+            <div class="haut"><span>Antiscroll · jeu</span><span>Défi 1 / 3</span></div>
+            <div class="chrono"><span></span>0:51</div>
+            <div class="titre">Calcul mental</div>
+            <div class="calcul">47 + 38</div>
+            <div class="pave"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>⌫</span><span>0</span><span class="ok">OK</span></div>
+          </div>
         </div>
       </div>
     </div>
