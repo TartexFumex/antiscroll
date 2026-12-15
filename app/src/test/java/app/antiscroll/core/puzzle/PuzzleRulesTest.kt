@@ -67,4 +67,13 @@ class PuzzleRulesTest {
         val s = PuzzleRules().newSeries(0)
         assertEquals(3, s.puzzles.map { it.kind }.toSet().size)
     }
+
+    @Test fun `extreme gives 45 seconds for five puzzles`() {
+        val s = PuzzleRules(Difficulty.EXTREME).newSeries(0)
+        assertEquals(5, s.size)
+        assertEquals(45 * SECOND, s.remainingMs(0))
+        assertTrue(s.isExpired(45 * SECOND))
+        assertEquals(4, PuzzleRules(Difficulty.HARD).newSeries(0).size)
+        assertEquals(60 * SECOND, PuzzleRules(Difficulty.HARD).newSeries(0).remainingMs(0))
+    }
 }

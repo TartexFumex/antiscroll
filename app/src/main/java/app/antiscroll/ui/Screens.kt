@@ -35,6 +35,7 @@ import app.antiscroll.core.TrackerState
 import app.antiscroll.core.formatMinutes
 import app.antiscroll.core.formatShortDuration
 import app.antiscroll.data.Settings
+import app.antiscroll.core.puzzle.Difficulty
 
 /* ---------- Accueil ---------- */
 
@@ -172,7 +173,14 @@ fun detectionLabel(d: Detection): String = when (d) {
 
 const val HARDCORE_ON_TEXT = "Shorts, Reels et TikTok se ferment dès l'ouverture, et le fil d'accueil après trop de scroll. Les limites de temps ci-dessous ne servent plus."
 
-const val PUZZLE_GAME_TEXT = "Après une fermeture, toutes les applis surveillées restent verrouillées : pour en rouvrir une, réussis 3 casse-têtes tirés au hasard en moins d'une minute."
+const val PUZZLE_GAME_TEXT = "Après une fermeture, toutes les applis surveillées restent verrouillées : pour en rouvrir une, réussis une série de casse-têtes tirés au hasard, en temps limité."
+
+/** Ce que change le niveau du mode jeu, affiché sous les puces. */
+fun difficultyText(d: Difficulty): String = when (d) {
+    Difficulty.EASY -> "3 casse-têtes en 1 min."
+    Difficulty.HARD -> "4 casse-têtes en 1 min : calculs à 3 chiffres, suites à taper, mémoire 4×4, nombres de 1 à 20, mots de 8 lettres."
+    Difficulty.EXTREME -> "5 casse-têtes en 45 s : deux opérations, suites à taper, mémoire 5×5 très rapide, 1-A-2-B…, mots de 9 à 10 lettres."
+}
 
 @Composable
 fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
@@ -205,6 +213,15 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
                 AccentSwitch(settings.puzzleGame, { c -> onChange { it.copy(puzzleGame = c) } }, tag = "puzzle-toggle")
             }
             SmallText(PUZZLE_GAME_TEXT, size = 12.sp)
+            if (settings.puzzleGame) {
+                LabelValueRow("Niveau du jeu", settings.puzzleDifficulty.label)
+                Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Difficulty.entries.forEach { d ->
+                        Chip(d.label, settings.puzzleDifficulty == d) { onChange { it.copy(puzzleDifficulty = d) } }
+                    }
+                }
+                SmallText(difficultyText(settings.puzzleDifficulty), size = 12.sp)
+            }
         }
     }
     AsCard(dimmed = !timed) {

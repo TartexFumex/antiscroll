@@ -74,7 +74,10 @@ class PuzzleFactoryTest {
         val geometric = t.zipWithNext().all { (a, b) -> b % a == 0 } && t.zipWithNext { a, b -> b / a }.toSet().size == 1
         val squares = t.all { v -> (1..20).any { it * it == v } } && diffs.zipWithNext { a, b -> b - a }.toSet() == setOf(2)
         val fibonacci = (2 until t.size).all { t[it] == t[it - 1] + t[it - 2] }
-        return arithmetic || geometric || squares || fibonacci
+        val alternating = diffs.filterIndexed { i, _ -> i % 2 == 0 }.toSet().size == 1 &&
+            diffs.filterIndexed { i, _ -> i % 2 == 1 }.toSet().size == 1
+        val doublePlus = t.zipWithNext { a, b -> b - 2 * a }.toSet().size == 1
+        return arithmetic || geometric || squares || fibonacci || alternating || doublePlus
     }
 
     @Test fun `memory lights four distinct cells of the 3x3 grid`() {
@@ -91,12 +94,12 @@ class PuzzleFactoryTest {
     @Test fun `number order is a shuffle of 1 to 12`() {
         seeds.forEach { seed ->
             val p = PuzzleFactory(Random(seed)).numberOrder()
-            assertEquals((1..12).toList(), p.layout.sorted())
+            assertEquals((1..12).toList(), p.layout.map { it.toInt() }.sorted())
         }
         val p = NumberOrder(listOf(3, 1, 2))
-        assertTrue(p.isCorrectTap(done = 0, tapped = 1))
-        assertFalse(p.isCorrectTap(done = 0, tapped = 2))
-        assertTrue(p.isCorrectTap(done = 2, tapped = 3))
+        assertTrue(p.isCorrectTap(done = 0, tapped = "1"))
+        assertFalse(p.isCorrectTap(done = 0, tapped = "2"))
+        assertTrue(p.isCorrectTap(done = 2, tapped = "3"))
     }
 
     @Test fun `anagram letters are the word, never already in order`() {
@@ -117,5 +120,111 @@ class PuzzleFactoryTest {
 
     @Test fun `same seed gives the same series`() {
         assertEquals(PuzzleFactory(Random(42)).series(), PuzzleFactory(Random(42)).series())
+    }
+
+    /* ---------- Niveaux ---------- */
+
+    private fun factory(seed: Int, d: Difficulty) = PuzzleFactory(Random(seed), d)
+
+    @Test fun `series size grows with the level and kinds stay distinct`() {
+        mapOf(Difficulty.EASY to 3, Difficulty.HARD to 4, Difficulty.EXTREME to 5).forEach { (d, n) ->
+            seeds.forEach { seed ->
+                val s = factory(seed, d).series()
+                assertEquals(n, s.size)
+                assertEquals(n, s.map { it.kind }.toSet().size)
+            }
+        }
+    }
+
+    @Test fun `hard calculations use three digits or two digits times one`() {
+        seeds.forEach { seed ->
+            val p = factory(seed, Difficulty.HARD).arithmetic()
+            assertEquals(null, p.op2)
+            when (p.op) {
+                Arithmetic.Op.TIMES -> { assertTrue(p.a in 13..99); assertTrue(p.b in 3..9) }
+                else -> { assertTrue(p.a >= 120); assertTrue(p.b >= 110) }
+            }
+            assertTrue(p.answer > 0)
+            assertTrue("4 chiffres au plus au pavé", p.answer < 10_000)
+            assertTrue(p.check(p.answer.toString()))
+        }
+    }
+
+    @Test fun `extreme calculations chain two operations with priority`() {
+        seeds.forEach { seed ->
+            val p = factory(seed, Difficulty.EXTREME).arithmetic()
+            val op2 = p.op2!!
+            assertTrue(p.op == Arithmetic.Op.TIMES || op2 == Arithmetic.Op.TIMES)
+            assertTrue(p.answer > 0)
+            assertTrue(p.answer < 10_000)
+            assertTrue(p.check(p.answer.toString()))
+        }
+        assertEquals(31, Arithmetic(10, Arithmetic.Op.PLUS, 3, Arithmetic.Op.TIMES, 7).answer)
+        assertEquals("10 + 3 × 7", Arithmetic(10, Arithmetic.Op.PLUS, 3, Arithmetic.Op.TIMES, 7).question)
+        assertEquals(97, Arithmetic(12, Arithmetic.Op.TIMES, 9, Arithmetic.Op.MINUS, 11).answer)
+        assertEquals(150, Arithmetic(15, Arithmetic.Op.TIMES, 7, Arithmetic.Op.PLUS, 45).answer)
+    }
+
+    @Test fun `hard and extreme sequences are typed, with more rules`() {
+        listOf(Difficulty.HARD, Difficulty.EXTREME).forEach { d ->
+            val lengths = mutableSetOf<Int>()
+            seeds.forEach { seed ->
+                val p = factory(seed, d).sequence()
+                assertTrue(p.freeInput)
+                assertTrue(p.answer in 1..9999)
+                assertTrue(p.check(p.answer.toString()))
+                assertFalse(p.check((p.answer + 1).toString()))
+                assertTrue("${p.terms} → ${p.answer}", followsARule(p.terms + p.answer))
+                lengths += p.terms.size
+            }
+            assertEquals("les nouvelles règles sortent aussi", setOf(4, 5), lengths)
+        }
+        assertFalse(factory(1, Difficulty.EASY).sequence().freeInput)
+    }
+
+    @Test fun `memory grid and lit cells grow with the level`() {
+        mapOf(Difficulty.EASY to (3 to 4), Difficulty.HARD to (4 to 6), Difficulty.EXTREME to (5 to 8)).forEach { (d, v) ->
+            val (cols, lit) = v
+            seeds.forEach { seed ->
+                val p = factory(seed, d).memory()
+                assertEquals(cols, p.columns)
+                assertEquals(cols * cols, p.cells)
+                assertEquals(lit, p.lit.size)
+                assertTrue(p.lit.all { it in 0 until p.cells })
+            }
+        }
+        assertTrue(Difficulty.EXTREME.memoryShowMs < Difficulty.HARD.memoryShowMs)
+        assertTrue(Difficulty.HARD.memoryShowMs < Difficulty.EASY.memoryShowMs)
+    }
+
+    @Test fun `number order goes to 20, then alternates numbers and letters`() {
+        seeds.forEach { seed ->
+            val hard = factory(seed, Difficulty.HARD).numberOrder()
+            assertEquals((1..20).map { it.toString() }, hard.order)
+            assertEquals(hard.order.sorted(), hard.layout.sorted())
+            val extreme = factory(seed, Difficulty.EXTREME).numberOrder()
+            assertEquals(listOf("1", "A", "2", "B", "3", "C", "4", "D", "5", "E", "6", "F", "7", "G", "8", "H"), extreme.order)
+            assertEquals(extreme.order.sorted(), extreme.layout.sorted())
+        }
+        val p = factory(1, Difficulty.EXTREME).numberOrder()
+        assertTrue(p.isCorrectTap(1, "A"))
+        assertFalse(p.isCorrectTap(1, "2"))
+    }
+
+    @Test fun `anagram words get longer with the level`() {
+        PuzzleFactory.WORDS_HARD.forEach { assertEquals(it, 8, it.length) }
+        PuzzleFactory.WORDS_EXTREME.forEach { assertTrue(it, it.length in 9..10) }
+        (PuzzleFactory.WORDS_HARD + PuzzleFactory.WORDS_EXTREME).forEach { w -> assertTrue(w, w.all { it in 'A'..'Z' }) }
+        seeds.forEach { seed ->
+            val p = factory(seed, Difficulty.EXTREME).anagram()
+            assertTrue(p.word in PuzzleFactory.WORDS_EXTREME)
+            assertNotEquals(p.word, String(p.letters.toCharArray()))
+        }
+    }
+
+    @Test fun `difficulty is read back by name, easy by default`() {
+        assertEquals(Difficulty.EXTREME, Difficulty.fromName("EXTREME"))
+        assertEquals(Difficulty.EASY, Difficulty.fromName(null))
+        assertEquals(Difficulty.EASY, Difficulty.fromName("inconnu"))
     }
 }

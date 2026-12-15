@@ -40,4 +40,8 @@ class SettingsTest {
     @Test fun `game mode is off by default`() {
         assertFalse(Settings().puzzleGame)
     }
+
+    @Test fun `game level is easy by default`() {
+        assertEquals(app.antiscroll.core.puzzle.Difficulty.EASY, Settings().puzzleDifficulty)
+    }
 }

@@ -142,4 +142,58 @@ class PuzzleScreenTest {
         assertEquals(1, home)
         assertEquals(0, unlocked)
     }
+
+    /* ---------- Niveaux ---------- */
+
+    private fun startLevel(d: app.antiscroll.core.puzzle.Difficulty, puzzles: List<Puzzle>) {
+        rule.setContent {
+            PuzzleGameScreen(onUnlocked = { unlocked++ }, onHome = {}, rules = PuzzleRules(d) { puzzles }, clock = { now })
+        }
+    }
+
+    @Test fun `extreme level plays five typed or harder puzzles in 45 seconds`() {
+        val d = app.antiscroll.core.puzzle.Difficulty.EXTREME
+        val f = app.antiscroll.core.puzzle.PuzzleFactory(kotlin.random.Random(3), d)
+        val calc = Arithmetic(10, Arithmetic.Op.PLUS, 3, Arithmetic.Op.TIMES, 7)
+        val seq = NumberSequence(listOf(3, 7, 15, 31), 63, emptyList())
+        val mem = f.memory()
+        val ord = NumberOrder(listOf("1", "A", "2", "B"), listOf("B", "2", "A", "1"))
+        val ana = Anagram("PARAPLUIE", "EIULPARAP".toList())
+        startLevel(d, listOf(calc, seq, mem, ord, ana))
+        rule.onNodeWithTag("puzzle-step").assertTextEquals("Défi 1 / 5")
+        rule.onNodeWithTag("puzzle-timer").assertTextEquals("0:45")
+        rule.onNodeWithTag("arith-question").assertTextEquals("10 + 3 × 7")
+        tap("key-3"); tap("key-1"); tap("key-ok")
+        // Suite à taper au pavé.
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Suite logique")
+        tap("key-6"); tap("key-3"); tap("key-ok")
+        // Mémoire 5×5, 8 cases, affichée 1,2 s.
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Mémoire de cases")
+        rule.mainClock.advanceTimeBy(d.memoryShowMs + 100)
+        rule.onNodeWithTag("cell-btn-24").assertExists()
+        mem.lit.forEach { tap("cell-btn-$it") }
+        // 1, A, 2, B.
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Nombres dans l'ordre")
+        listOf("1", "A", "2", "B").forEach { tap("num-$it") }
+        // P A R A P L U I E à partir de E I U L P A R A P.
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Mot mélangé")
+        listOf(4, 5, 6, 7, 8, 3, 2, 1, 0).forEach { tap("letter-$it") }
+        tap("anagram-ok")
+        rule.waitForIdle()
+        assertEquals(1, unlocked)
+    }
+
+    @Test fun `a wrong typed sequence answer restarts`() {
+        val d = app.antiscroll.core.puzzle.Difficulty.HARD
+        startLevel(d, listOf(NumberSequence(listOf(2, 4, 6, 8), 10, emptyList()), arithmetic, memory, order))
+        rule.onNodeWithTag("puzzle-step").assertTextEquals("Défi 1 / 4")
+        tap("key-1"); tap("key-2"); tap("key-ok")
+        rule.onNodeWithText("Raté : nouvelle série.").assertIsDisplayed()
+    }
+
+    @Test fun `letters out of order fail the extreme order puzzle`() {
+        startLevel(app.antiscroll.core.puzzle.Difficulty.EXTREME, listOf(NumberOrder(listOf("1", "A", "2"), listOf("2", "A", "1")), arithmetic, memory, sequence, anagram))
+        tap("num-1"); tap("num-2")
+        rule.onNodeWithText("Raté : nouvelle série.").assertIsDisplayed()
+    }
 }
