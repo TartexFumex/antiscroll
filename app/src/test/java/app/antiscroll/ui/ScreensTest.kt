@@ -229,4 +229,17 @@ class ScreensTest {
         rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
         rule.onAllNodesWithText("Mode jeu").assertCountEquals(0)
     }
+
+    @Test fun `game level chips appear once the game is on`() {
+        var settings = Settings(hardcore = true, puzzleGame = true)
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.onNodeWithText("Niveau du jeu").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Extrême").performScrollTo().performClick()
+        assertEquals(app.antiscroll.core.puzzle.Difficulty.EXTREME, settings.puzzleDifficulty)
+    }
+
+    @Test fun `game level chips are hidden while the game is off`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings(hardcore = true)) {} } } }
+        rule.onAllNodesWithText("Niveau du jeu").assertCountEquals(0)
+    }
 }

@@ -83,4 +83,17 @@ class PuzzleScreenSmallTest {
         start(listOf(all[4], all[0], all[1]))
         listOf("letter-0", "letter-7", "anagram-del", "anagram-ok").forEach(::assertWhole)
     }
+
+    @Test fun `extreme and hard layouts fit`() {
+        val mem = MemoryGrid(setOf(0, 24), columns = 5, cells = 25)
+        val order = NumberOrder((1..20).toList())
+        val word = Anagram("ORDINATEUR", "RUETANIDRO".toList())
+        start(listOf(mem, order, word))
+        rule.mainClock.advanceTimeBy(MEMORY_SHOW_MS + 100)
+        listOf("cell-btn-0", "cell-btn-24").forEach(::assertWhole)
+        rule.onNodeWithTag("cell-btn-0").tap(); rule.onNodeWithTag("cell-btn-24").tap()
+        listOf("num-1", "num-20").forEach(::assertWhole)
+        (1..20).forEach { rule.onNodeWithTag("num-$it").tap() }
+        listOf("letter-0", "letter-9", "anagram-ok").forEach(::assertWhole)
+    }
 }

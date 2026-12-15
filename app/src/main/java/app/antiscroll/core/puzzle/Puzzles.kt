@@ -16,26 +16,42 @@ sealed interface Puzzle {
     val kind: PuzzleKind
 }
 
-/** Calcul mental : « a op b », réponse tapée au pavé numérique. */
-data class Arithmetic(val a: Int, val op: Op, val b: Int) : Puzzle {
-    enum class Op(val symbol: String) { PLUS("+"), MINUS("−"), TIMES("×") }
+/**
+ * Calcul mental : « a op b », ou « a op b op2 c » (Extrême), réponse tapée au pavé numérique.
+ * La multiplication passe avant l'addition et la soustraction, comme à l'école.
+ */
+data class Arithmetic(val a: Int, val op: Op, val b: Int, val op2: Op? = null, val c: Int = 0) : Puzzle {
+    enum class Op(val symbol: String) {
+        PLUS("+"), MINUS("−"), TIMES("×");
+
+        fun apply(x: Int, y: Int) = when (this) {
+            PLUS -> x + y
+            MINUS -> x - y
+            TIMES -> x * y
+        }
+    }
 
     override val kind get() = PuzzleKind.ARITHMETIC
-    val answer: Int get() = when (op) {
-        Op.PLUS -> a + b
-        Op.MINUS -> a - b
-        Op.TIMES -> a * b
+    val answer: Int get() = when {
+        op2 == null -> op.apply(a, b)
+        op2 == Op.TIMES && op != Op.TIMES -> op.apply(a, b * c)
+        else -> op2.apply(op.apply(a, b), c)
     }
-    val question: String get() = "$a ${op.symbol} $b"
+    val question: String get() = "$a ${op.symbol} $b" + (op2?.let { " ${it.symbol} $c" } ?: "")
 
     fun check(input: String): Boolean = input.trim().toIntOrNull() == answer
 }
 
-/** Suite logique : trouver le terme suivant parmi quatre [options]. */
+/**
+ * Suite logique : trouver le terme suivant parmi quatre [options],
+ * ou au pavé numérique quand [options] est vide (Difficile, Extrême).
+ */
 data class NumberSequence(val terms: List<Int>, val answer: Int, val options: List<Int>) : Puzzle {
     override val kind get() = PuzzleKind.SEQUENCE
+    val freeInput: Boolean get() = options.isEmpty()
 
     fun check(choice: Int): Boolean = choice == answer
+    fun check(input: String): Boolean = input.trim().toIntOrNull() == answer
 }
 
 /** Mémoire de cases : retenir les cases allumées ([lit], indices de 0 à [cells] - 1), puis les toucher. */
@@ -47,13 +63,19 @@ data class MemoryGrid(val lit: Set<Int>, val columns: Int = 3, val cells: Int = 
     fun isComplete(tapped: Set<Int>): Boolean = tapped == lit
 }
 
-/** Nombres dans l'ordre : toucher 1, 2, 3… jusqu'à [count], disposés selon [layout]. */
-data class NumberOrder(val layout: List<Int>) : Puzzle {
-    override val kind get() = PuzzleKind.NUMBER_ORDER
-    val count: Int get() = layout.size
+/**
+ * Nombres dans l'ordre : toucher les étiquettes dans l'ordre de [order] (1, 2, 3… ; en Extrême
+ * 1, A, 2, B…), disposées selon [layout].
+ */
+data class NumberOrder(val order: List<String>, val layout: List<String>) : Puzzle {
+    /** Nombres de 1 à n disposés selon [layout]. */
+    constructor(layout: List<Int>) : this((1..layout.size).map { it.toString() }, layout.map { it.toString() })
 
-    /** Le nombre touché est-il celui attendu après [done] bons appuis ? */
-    fun isCorrectTap(done: Int, tapped: Int): Boolean = tapped == done + 1
+    override val kind get() = PuzzleKind.NUMBER_ORDER
+    val count: Int get() = order.size
+
+    /** L'étiquette touchée est-elle celle attendue après [done] bons appuis ? */
+    fun isCorrectTap(done: Int, tapped: String): Boolean = order.getOrNull(done) == tapped
 }
 
 /** Mot mélangé : reconstituer [word] avec ses [letters] mélangées. */
@@ -64,7 +86,10 @@ data class Anagram(val word: String, val letters: List<Char>) : Puzzle {
 }
 
 /** Tire des casse-têtes au hasard. [random] est injectable pour des tests reproductibles. */
-class PuzzleFactory(private val random: Random = Random.Default) {
+class PuzzleFactory(
+    private val random: Random = Random.Default,
+    private val difficulty: Difficulty = Difficulty.EASY,
+) {
 
     fun create(kind: PuzzleKind): Puzzle = when (kind) {
         PuzzleKind.ARITHMETIC -> arithmetic()
@@ -74,21 +99,44 @@ class PuzzleFactory(private val random: Random = Random.Default) {
         PuzzleKind.ANAGRAM -> anagram()
     }
 
-    /** Une série : [count] casse-têtes de types tous différents, dans un ordre aléatoire. */
-    fun series(count: Int = SERIES_SIZE): List<Puzzle> =
+    /** Une série : casse-têtes de types tous différents, dans un ordre aléatoire. */
+    fun series(count: Int = difficulty.seriesSize): List<Puzzle> =
         PuzzleKind.entries.shuffled(random).take(count).map(::create)
 
-    fun arithmetic(): Arithmetic = when (Arithmetic.Op.entries.random(random)) {
-        Arithmetic.Op.PLUS -> Arithmetic(random.nextInt(12, 90), Arithmetic.Op.PLUS, random.nextInt(12, 90))
-        Arithmetic.Op.MINUS -> {
-            val a = random.nextInt(31, 100)
-            Arithmetic(a, Arithmetic.Op.MINUS, random.nextInt(11, a - 5))
+    fun arithmetic(): Arithmetic = when (difficulty) {
+        Difficulty.EASY -> when (Arithmetic.Op.entries.random(random)) {
+            Arithmetic.Op.PLUS -> Arithmetic(random.nextInt(12, 90), Arithmetic.Op.PLUS, random.nextInt(12, 90))
+            Arithmetic.Op.MINUS -> {
+                val a = random.nextInt(31, 100)
+                Arithmetic(a, Arithmetic.Op.MINUS, random.nextInt(11, a - 5))
+            }
+            Arithmetic.Op.TIMES -> Arithmetic(random.nextInt(3, 13), Arithmetic.Op.TIMES, random.nextInt(3, 10))
         }
-        Arithmetic.Op.TIMES -> Arithmetic(random.nextInt(3, 13), Arithmetic.Op.TIMES, random.nextInt(3, 10))
+        // Trois chiffres, ou deux chiffres × un chiffre.
+        Difficulty.HARD -> when (Arithmetic.Op.entries.random(random)) {
+            Arithmetic.Op.PLUS -> Arithmetic(random.nextInt(120, 900), Arithmetic.Op.PLUS, random.nextInt(120, 900))
+            Arithmetic.Op.MINUS -> {
+                val a = random.nextInt(300, 1000)
+                Arithmetic(a, Arithmetic.Op.MINUS, random.nextInt(110, a - 50))
+            }
+            Arithmetic.Op.TIMES -> Arithmetic(random.nextInt(13, 100), Arithmetic.Op.TIMES, random.nextInt(3, 10))
+        }
+        // Deux opérations, dont une multiplication.
+        Difficulty.EXTREME -> {
+            val x = random.nextInt(12, 40)
+            val y = random.nextInt(3, 10)
+            val z = random.nextInt(11, 100)
+            when (random.nextInt(3)) {
+                0 -> Arithmetic(x, Arithmetic.Op.TIMES, y, Arithmetic.Op.PLUS, z)
+                1 -> Arithmetic(x, Arithmetic.Op.TIMES, y, Arithmetic.Op.MINUS, random.nextInt(11, x * y - 5))
+                else -> Arithmetic(z, Arithmetic.Op.PLUS, x, Arithmetic.Op.TIMES, y)
+            }
+        }
     }
 
     fun sequence(): NumberSequence {
-        val all: List<Int> = when (random.nextInt(4)) {
+        val rules = if (difficulty == Difficulty.EASY) 4 else 6
+        val all: List<Int> = when (random.nextInt(rules)) {
             // +k
             0 -> { val s = random.nextInt(1, 21); val k = random.nextInt(2, 10); List(5) { s + it * k } }
             // ×2 ou ×3
@@ -96,14 +144,18 @@ class PuzzleFactory(private val random: Random = Random.Default) {
             // carrés
             2 -> { val s = random.nextInt(1, 7); List(5) { (s + it) * (s + it) } }
             // chaque terme est la somme des deux précédents
-            else -> {
-                val l = mutableListOf(random.nextInt(1, 6), random.nextInt(1, 6))
-                repeat(3) { l += l[l.size - 1] + l[l.size - 2] }
-                l
+            3 -> fibonacci(random.nextInt(1, 6), random.nextInt(1, 6), 5)
+            // +a, +b, +a, +b… (Difficile, Extrême)
+            4 -> {
+                val a = random.nextInt(2, 10); val b = random.nextInt(2, 10)
+                (0 until 5).runningFold(random.nextInt(1, 20)) { v, i -> v + if (i % 2 == 0) a else b }.take(6)
             }
+            // ×2 + k (Difficile, Extrême)
+            else -> { val k = random.nextInt(1, 4); (0 until 4).runningFold(random.nextInt(1, 6)) { v, _ -> v * 2 + k } }
         }
         val answer = all.last()
         val terms = all.dropLast(1)
+        if (difficulty != Difficulty.EASY) return NumberSequence(terms, answer, options = emptyList())
         val step = (answer - terms.last()).coerceAtLeast(1)
         val candidates = linkedSetOf(
             answer + 1, answer - 1, answer + 2, answer - 2,
@@ -113,12 +165,29 @@ class PuzzleFactory(private val random: Random = Random.Default) {
         return NumberSequence(terms, answer, options)
     }
 
-    fun memory(lit: Int = MEMORY_LIT): MemoryGrid = MemoryGrid((0 until 9).shuffled(random).take(lit).toSet())
+    private fun fibonacci(a: Int, b: Int, n: Int): List<Int> {
+        val l = mutableListOf(a, b)
+        while (l.size < n) l += l[l.size - 1] + l[l.size - 2]
+        return l
+    }
 
-    fun numberOrder(count: Int = ORDER_COUNT): NumberOrder = NumberOrder((1..count).shuffled(random))
+    fun memory(): MemoryGrid {
+        val cols = difficulty.memoryColumns
+        return MemoryGrid((0 until cols * cols).shuffled(random).take(difficulty.memoryLit).toSet(), cols, cols * cols)
+    }
+
+    fun numberOrder(): NumberOrder = when (difficulty) {
+        Difficulty.EASY -> NumberOrder((1..12).shuffled(random))
+        Difficulty.HARD -> NumberOrder((1..20).shuffled(random))
+        // 1, A, 2, B… jusqu'à 8, H.
+        Difficulty.EXTREME -> {
+            val order = (1..8).flatMap { listOf(it.toString(), ('A' + it - 1).toString()) }
+            NumberOrder(order, order.shuffled(random))
+        }
+    }
 
     fun anagram(): Anagram {
-        val word = WORDS.random(random)
+        val word = wordsFor(difficulty).random(random)
         var letters = word.toList()
         while (String(letters.toCharArray()) == word) letters = word.toList().shuffled(random)
         return Anagram(word, letters)
@@ -128,11 +197,29 @@ class PuzzleFactory(private val random: Random = Random.Default) {
         const val SERIES_SIZE = 3
         const val MEMORY_LIT = 4
         const val ORDER_COUNT = 12
-        /** Mots courts sans accent (le clavier de lettres n'en a pas). */
+        /** Mots sans accent (le clavier de lettres n'en a pas). Facile : 5 à 8 lettres. */
         val WORDS = listOf(
             "RESPIRE", "CALME", "JARDIN", "NUAGE", "SOLEIL", "CHEMIN", "VOYAGE", "LIVRE",
             "MUSIQUE", "BALADE", "PLAGE", "ORANGE", "CERISE", "TORTUE", "LAPIN", "FROMAGE",
             "BOUGIE", "CITRON", "POMME", "MONTAGNE", "SAPIN", "BATEAU", "PLUIE", "LUNDI",
         )
+        /** Difficile : 8 lettres. */
+        val WORDS_HARD = listOf(
+            "MONTAGNE", "PAPILLON", "CHOCOLAT", "DIMANCHE", "PANTALON", "ESCARGOT", "AVENTURE",
+            "CARTABLE", "TABOURET", "COUSSINS", "CHAPEAUX", "GOURMAND", "CAMPAGNE",
+            "HAMSTERS", "LAVANDES", "MANDARIN", "PINGOUIN",
+        )
+        /** Extrême : 9 et 10 lettres. */
+        val WORDS_EXTREME = listOf(
+            "PARAPLUIE", "CROISSANT", "DINOSAURE", "TOURNESOL", "BOULANGER", "MOUSTACHE",
+            "CORNICHON", "PARACHUTE", "ORDINATEUR", "CHAMPIGNON", "COQUILLAGE", "LAMPADAIRE",
+            "MARGUERITE", "TRAMPOLINE", "CHAUSSETTE", "TROMPETTE",
+        )
+
+        fun wordsFor(d: Difficulty) = when (d) {
+            Difficulty.EASY -> WORDS
+            Difficulty.HARD -> WORDS_HARD
+            Difficulty.EXTREME -> WORDS_EXTREME
+        }
     }
 }

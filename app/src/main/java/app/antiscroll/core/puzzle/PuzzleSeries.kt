@@ -35,16 +35,19 @@ sealed interface SeriesStep {
 }
 
 /**
- * Règles du mode jeu : une série de 3 casse-têtes de types différents, tirés au hasard,
- * à finir en moins d'une minute. Une erreur ou le temps écoulé relance une nouvelle série.
+ * Règles du mode jeu : une série de casse-têtes de types différents, tirés au hasard
+ * (3 en Facile, 4 en Difficile, 5 en Extrême), à finir dans le temps du niveau. Une erreur ou le temps écoulé relance une nouvelle série.
  */
 class PuzzleRules(
+    val difficulty: Difficulty = Difficulty.EASY,
     /** Tire les casse-têtes d'une nouvelle série (remplaçable dans les tests). */
-    private val draw: () -> List<Puzzle> = { PuzzleFactory().series() },
+    private val draw: () -> List<Puzzle> = { PuzzleFactory(difficulty = difficulty).series() },
 ) {
+    /** Raccourci pour les tests : niveau Facile, séries fournies par [draw]. */
+    constructor(draw: () -> List<Puzzle>) : this(Difficulty.EASY, draw)
 
     fun newSeries(nowMs: Long, attempt: Int = 1): PuzzleSeries =
-        PuzzleSeries(draw(), index = 0, startedAtMs = nowMs, attempt = attempt)
+        PuzzleSeries(draw(), index = 0, startedAtMs = nowMs, attempt = attempt, timeLimitMs = difficulty.timeLimitMs)
 
     /** Le défi en cours est réussi. */
     fun onSolved(series: PuzzleSeries, nowMs: Long): SeriesStep = when {

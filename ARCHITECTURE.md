@@ -152,8 +152,10 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
 - Chaque fermeture hardcore (flux de vidéos courtes ou fil d'accueil) verrouille toutes les
   applis surveillées (`PuzzleLock`), après 1 s pour laisser passer les gestes BACK/HOME.
 - Tant que c'est verrouillé, ouvrir une appli surveillée affiche `PuzzleGameScreen` par-dessus.
-- Une série = 3 casse-têtes de types différents tirés au hasard parmi 5 (calcul mental, suite
-  logique, mémoire de cases, nombres dans l'ordre, mot mélangé), 1 minute pour toute la série.
+- Une série = casse-têtes de types différents tirés au hasard parmi 5 (calcul mental, suite
+  logique, mémoire de cases, nombres dans l'ordre, mot mélangé). Le niveau (`Difficulty`) fixe
+  leur nombre, le temps et la difficulté de chacun : Facile 3 en 1 min, Difficile 4 en 1 min,
+  Extrême 5 en 45 s.
   Erreur ou temps écoulé : nouvelle série. Réussite : verrou levé, l'appli est utilisable.
 - Le verrou vit dans le service (pas sauvegardé) : il saute si Android relance le service.
 

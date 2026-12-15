@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import app.antiscroll.core.formatCountdown
 import app.antiscroll.core.puzzle.Anagram
 import app.antiscroll.core.puzzle.Arithmetic
+import app.antiscroll.core.puzzle.Difficulty
 import app.antiscroll.core.puzzle.MemoryGrid
 import app.antiscroll.core.puzzle.NumberOrder
 import app.antiscroll.core.puzzle.NumberSequence
@@ -59,11 +60,11 @@ private object GameColors {
     val muted = Color(0xFFC9D3CF)
 }
 
-/** Durée d'affichage des cases à retenir (Mémoire de cases). */
-const val MEMORY_SHOW_MS = 2_000L
+/** Durée d'affichage des cases à retenir en Facile (Mémoire de cases). */
+val MEMORY_SHOW_MS = Difficulty.EASY.memoryShowMs
 
 /**
- * Mode jeu : série de casse-têtes à finir en moins d'une minute pour rouvrir les applis.
+ * Mode jeu : série de casse-têtes à finir dans le temps imparti pour rouvrir les applis.
  * Une erreur ou le temps écoulé tire une nouvelle série. [clock] et [rules] sont injectables pour les tests.
  */
 @Composable
@@ -72,7 +73,7 @@ fun PuzzleGameScreen(
     onHome: () -> Unit,
     rules: PuzzleRules = remember { PuzzleRules() },
     clock: () -> Long = System::currentTimeMillis,
-    memoryShowMs: Long = MEMORY_SHOW_MS,
+    memoryShowMs: Long = rules.difficulty.memoryShowMs,
 ) {
     var series by remember { mutableStateOf(rules.newSeries(clock())) }
     var now by remember { mutableLongStateOf(clock()) }
@@ -211,21 +212,30 @@ private fun ArithmeticGame(p: Arithmetic, onSolved: () -> Unit, onFailed: () -> 
     var input by remember { mutableStateOf("") }
     Instruction("Résous le calcul et valide.")
     Panel {
-        GameText(p.question, size = 36.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("arith-question"))
-        Box(
-            Modifier.width(160.dp).height(50.dp).clip(RoundedCornerShape(14.dp)).background(BlockColors.background)
-                .border(2.dp, BlockColors.ring, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center,
-        ) { GameText(input.ifEmpty { "?" }, size = 28.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("arith-input")) }
+        GameText(p.question, size = 36.sp, weight = FontWeight.ExtraBold, align = TextAlign.Center, modifier = Modifier.testTag("arith-question"))
+        AnswerBox(input)
     }
+    Keypad(input, { input = it }) { if (p.check(input)) onSolved() else onFailed() }
+}
+
+@Composable
+private fun AnswerBox(input: String) {
+    Box(
+        Modifier.width(160.dp).height(50.dp).clip(RoundedCornerShape(14.dp)).background(BlockColors.background)
+            .border(2.dp, BlockColors.ring, RoundedCornerShape(14.dp)),
+        contentAlignment = Alignment.Center,
+    ) { GameText(input.ifEmpty { "?" }, size = 28.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("arith-input")) }
+}
+
+/** Pavé numérique : chiffres, effacer, OK. */
+@Composable
+private fun Keypad(input: String, onInput: (String) -> Unit, onOk: () -> Unit) {
     val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK")
     TileGrid(keys, 3) { k, m ->
         when (k) {
-            "⌫" -> Tile(k, "key-del", m, size = 20.sp) { input = input.dropLast(1) }
-            "OK" -> Tile(k, "key-ok", m, on = true, enabled = input.isNotEmpty(), size = 18.sp) {
-                if (p.check(input)) onSolved() else onFailed()
-            }
-            else -> Tile(k, "key-$k", m) { if (input.length < 4) input += k }
+            "⌫" -> Tile(k, "key-del", m, size = 20.sp) { onInput(input.dropLast(1)) }
+            "OK" -> Tile(k, "key-ok", m, on = true, enabled = input.isNotEmpty(), size = 18.sp, onClick = onOk)
+            else -> Tile(k, "key-$k", m) { if (input.length < 4) onInput(input + k) }
         }
     }
 }
@@ -234,15 +244,21 @@ private fun ArithmeticGame(p: Arithmetic, onSolved: () -> Unit, onFailed: () -> 
 
 @Composable
 private fun SequenceGame(p: NumberSequence, onSolved: () -> Unit, onFailed: () -> Unit) {
-    Instruction("Quel nombre vient ensuite ?")
+    var input by remember { mutableStateOf("") }
+    Instruction(if (p.freeInput) "Quel nombre vient ensuite ? Tape-le." else "Quel nombre vient ensuite ?")
     Panel {
         GameText(
             (p.terms.map { it.toString() } + "?").joinToString("   "),
-            size = 26.sp, weight = FontWeight.ExtraBold, align = TextAlign.Center, modifier = Modifier.testTag("sequence-terms"),
+            size = 24.sp, weight = FontWeight.ExtraBold, align = TextAlign.Center, modifier = Modifier.testTag("sequence-terms"),
         )
+        if (p.freeInput) AnswerBox(input)
     }
-    TileGrid(p.options, 2) { o, m ->
-        Tile(o.toString(), "option-$o", m) { if (p.check(o)) onSolved() else onFailed() }
+    if (p.freeInput) {
+        Keypad(input, { input = it }) { if (p.check(input)) onSolved() else onFailed() }
+    } else {
+        TileGrid(p.options, 2) { o, m ->
+            Tile(o.toString(), "option-$o", m) { if (p.check(o)) onSolved() else onFailed() }
+        }
     }
 }
 
@@ -275,13 +291,17 @@ private fun MemoryGame(p: MemoryGrid, onSolved: () -> Unit, onFailed: () -> Unit
 @Composable
 private fun NumberOrderGame(p: NumberOrder, onSolved: () -> Unit, onFailed: () -> Unit) {
     var done by remember { mutableIntStateOf(0) }
-    Instruction("Touche les nombres de 1 à ${p.count}, dans l'ordre.")
+    Instruction(
+        if (p.order.all { it.toIntOrNull() != null }) "Touche les nombres de 1 à ${p.count}, dans l'ordre."
+        else "Alterne nombres et lettres : ${p.order.take(4).joinToString(", ")}…",
+    )
     GameText("$done / ${p.count}", color = GameColors.muted, size = 14.sp, modifier = Modifier.testTag("order-progress"))
-    TileGrid(p.layout, 3) { n, m ->
-        Tile(n.toString(), "num-$n", m, on = n <= done, enabled = n > done) {
-            if (!p.isCorrectTap(done, n)) onFailed()
+    TileGrid(p.layout, if (p.count > 12) 4 else 3) { label, m ->
+        val tapped = p.order.indexOf(label) < done
+        Tile(label, "num-$label", m, on = tapped, enabled = !tapped, size = 22.sp) {
+            if (!p.isCorrectTap(done, label)) onFailed()
             else {
-                done = n
+                done++
                 if (done == p.count) onSolved()
             }
         }
@@ -296,17 +316,17 @@ private fun AnagramGame(p: Anagram, onSolved: () -> Unit, onFailed: () -> Unit) 
     val picked = remember { mutableStateListOf<Int>() }
     Instruction("Remets les lettres dans l'ordre pour retrouver le mot.")
     Panel {
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             p.letters.indices.forEach { slot ->
                 Box(
-                    Modifier.size(34.dp, 44.dp).clip(RoundedCornerShape(10.dp)).background(BlockColors.background)
+                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(BlockColors.background)
                         .border(1.dp, GameColors.line, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center,
                 ) { GameText(picked.getOrNull(slot)?.let { p.letters[it].toString() } ?: "", size = 20.sp, weight = FontWeight.ExtraBold) }
             }
         }
     }
-    TileGrid(p.letters.indices.toList(), 4) { i, m ->
+    TileGrid(p.letters.indices.toList(), if (p.letters.size > 8) 5 else 4) { i, m ->
         Tile(p.letters[i].toString(), "letter-$i", m, enabled = i !in picked) { picked += i }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
