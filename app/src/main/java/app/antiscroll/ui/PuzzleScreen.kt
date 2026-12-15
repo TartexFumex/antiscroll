@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -99,8 +101,8 @@ fun PuzzleGameScreen(
     val left = series.remainingMs(now)
 
     Column(
-        Modifier.fillMaxSize().background(BlockColors.background).padding(horizontal = 24.dp, vertical = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        Modifier.fillMaxSize().background(BlockColors.background).padding(horizontal = 24.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GameText("Antiscroll · jeu", color = GameColors.muted, weight = FontWeight.Bold, size = 14.sp, modifier = Modifier.weight(1f))
@@ -118,12 +120,11 @@ fun PuzzleGameScreen(
                 color = BlockColors.ring, size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.testTag("puzzle-restart"),
             )
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        // Défile sur les petits écrans ou avec une grande police : aucun bouton n'est coupé.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Clé : chaque nouveau défi (ou nouvelle série) repart d'un état vierge.
             key(series.attempt, series.index) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GameText(series.current.kind.title, size = 30.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("puzzle-title"))
-                }
+                GameText(series.current.kind.title, size = 28.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("puzzle-title"))
                 when (val p = series.current) {
                     is Arithmetic -> ArithmeticGame(p, solved, failed)
                     is NumberSequence -> SequenceGame(p, solved, failed)
@@ -169,7 +170,7 @@ private fun Tile(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(60.dp).testTag(tag),
+        modifier = modifier.height(56.dp).testTag(tag),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, if (on) BlockColors.ring else GameColors.line),
         colors = ButtonDefaults.buttonColors(
@@ -197,7 +198,7 @@ private fun <T> TileGrid(items: List<T>, columns: Int, cell: @Composable (T, Mod
 private fun Panel(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(GameColors.tile)
-            .border(1.dp, GameColors.line, RoundedCornerShape(24.dp)).padding(20.dp),
+            .border(1.dp, GameColors.line, RoundedCornerShape(24.dp)).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
@@ -210,9 +211,9 @@ private fun ArithmeticGame(p: Arithmetic, onSolved: () -> Unit, onFailed: () -> 
     var input by remember { mutableStateOf("") }
     Instruction("Résous le calcul et valide.")
     Panel {
-        GameText(p.question, size = 40.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("arith-question"))
+        GameText(p.question, size = 36.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("arith-question"))
         Box(
-            Modifier.width(160.dp).height(54.dp).clip(RoundedCornerShape(14.dp)).background(BlockColors.background)
+            Modifier.width(160.dp).height(50.dp).clip(RoundedCornerShape(14.dp)).background(BlockColors.background)
                 .border(2.dp, BlockColors.ring, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) { GameText(input.ifEmpty { "?" }, size = 28.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("arith-input")) }
