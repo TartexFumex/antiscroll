@@ -52,12 +52,14 @@ lui-même n'a pas de tests automatisés : gardez-le aussi mince que possible.
 | `core/EjectSequencer.kt` | séquence de gestes pour fermer un flux (BACK puis HOME) |
 | `core/FeedScrollMeter.kt` | mode hardcore : budget de scroll du fil d'accueil |
 | `core/Limits.kt` | durées et réglages utilisés par le tracker |
-| `core/DayStats.kt` | statistiques d'une journée, encodage pour le stockage, historique 30 jours |
+| `core/DayStats.kt` | statistiques d'une journée, encodage pour le stockage, historique 30 jours, vue « aujourd'hui » de l'accueil |
 | `core/UpdateCheck.kt`, `core/UpdateController.kt` | comparaison de versions, machine à états de la mise à jour |
 | `service/AntiscrollService.kt` | colle Android ↔ `core/` |
+| `service/ScreenReader.kt` | parcours de l'arbre d'accessibilité → `ScreenSnapshot` |
 | `service/BlockOverlay.kt` | fenêtre plein écran `TYPE_ACCESSIBILITY_OVERLAY` qui affiche `BlockScreen` |
 | `data/SettingsRepository.kt` | `Settings` (ce que l'utilisateur règle) et leur conversion en `Limits` |
 | `data/GithubUpdates.kt` | requête à l'API GitHub, téléchargement, installation via `PackageInstaller` |
+| `data/InstallResultReceiver.kt` | réponse d'Android à l'installation, transmise au contrôleur |
 | `res/xml/accessibility_service.xml` | événements écoutés par le service, droits demandés |
 
 ## Détection
@@ -89,6 +91,7 @@ documentés et peuvent changer à chaque mise à jour de ces applis.** Ils sont 
 | `feedViewIds` YouTube (`reel_recycler`, `reel_player_page_container`, `reel_watch_player`) | reconnaître les Shorts | en place depuis la v0.1.0, avec l'heuristique de secours en appui |
 | `feedViewIds` Instagram (`clips_viewer_*`, `clips_video_container`) | reconnaître les Reels | idem |
 | `MESSAGE_VIEW_IDS` (`direct_thread_view`, `message_list`, …) | reconnaître une conversation Instagram | **devinés, non confirmés** |
+| `NOT_FEED_VIEW_IDS` liste des conversations Instagram (`inbox_refreshable_thread_list_recyclerview`) | ne pas compter son défilement comme du fil | **deviné, non confirmé** |
 | `NOT_FEED_VIEW_IDS` stories Instagram (`reel_viewer_*`) | ne pas compter les stories comme du scroll de fil | **devinés, non confirmés** |
 | `NOT_FEED_VIEW_IDS` YouTube (`watch_player`, `player_view`) | ne pas compter la page d'une vidéo regardée | **non confirmés** |
 | `MESSAGING_PACKAGES` | messageries d'où peut venir une vidéo envoyée | noms de paquets publics, fiables |
@@ -129,11 +132,17 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
   (WhatsApp, Messenger…) ou une conversation Instagram est marqué `shared` et n'est pas fermé.
   La marque tombe au premier défilement vers une autre vidéo, ou après 3 min. Instagram ne donne
   souvent pas la distance de défilement (`scrollDeltaY = 0`), d'où l'usage de `fromIndex`.
-- **Fil d'accueil** (fil Instagram, accueil YouTube) : `FeedScrollMeter` mesure le scroll ;
-  au-delà du budget (1, 2 ou 5 min, 2 par défaut), le fil est fermé, et le reste à chaque
-  nouveau scroll tant qu'on n'a pas arrêté 10 min. Les défilements horizontaux, les stories, les
-  conversations et la page d'une vidéo YouTube regardée ne comptent pas.
-  La façon exacte de compter ce temps est en cours de révision (pull request #11).
+- **Fil d'accueil** (fil Instagram, accueil YouTube) : `FeedScrollMeter` mesure le temps passé à
+  parcourir le fil. Le temps entre deux défilements compte s'il fait moins de 20 s (on lit les
+  posts en faisant défiler) ; un défilement isolé compte pour 1 s. Au-delà du budget (1, 2 ou
+  5 min, 2 par défaut), le fil est fermé, et le reste à chaque nouveau défilement.
+  Le compteur repart de zéro à chaque réouverture de l'appli, ou après 10 min sans scroller.
+  - Ne comptent pas : défilements horizontaux (stories, carrousels), stories, conversations et
+    liste des conversations Instagram, page d'une vidéo YouTube regardée (`NOT_FEED_VIEW_IDS`).
+  - Faux défilements ignorés : ceux des 2 premières secondes après l'ouverture (chargement,
+    retour en haut), et ceux où la position dans la liste n'a pas changé (`fromIndex`,
+    `toIndex`, ou le haut du premier post qui bouge d'au moins 24 px) : une vidéo qui se lance
+    dans le fil envoie aussi des événements de défilement.
 
 ## Données et confidentialité
 

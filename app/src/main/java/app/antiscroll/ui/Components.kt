@@ -167,6 +167,11 @@ fun BottomTabs(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+/** Onglets du bas, dans l'ordre de [TABS]. */
+const val TAB_HOME = 0
+const val TAB_APPS = 1
+const val TAB_LIMITS = 2
+
 val TABS = listOf(
     "Accueil" to app.antiscroll.R.drawable.ic_nav_home,
     "Apps" to app.antiscroll.R.drawable.ic_nav_apps,

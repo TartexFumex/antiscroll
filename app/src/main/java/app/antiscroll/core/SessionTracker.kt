@@ -22,7 +22,6 @@ data class TrackerState(
     val sessionMs: Long = 0,
     val todayMs: Long = 0,
     val todayByApp: Map<MonitoredApp, Long> = emptyMap(),
-    val swipesToday: Int = 0,
     val blocksToday: Int = 0,
     val blockedUntilMs: Long? = null,
     val inFeed: Boolean = false,
@@ -145,13 +144,6 @@ class SessionTracker(
         state = state.copy(blocksToday = state.blocksToday + 1)
     }
 
-    /** Une vidéo passée dans le flux (pour les stats). */
-    fun onSwipe() {
-        if (state.inFeed) state = state.copy(swipesToday = state.swipesToday + 1)
-    }
-
-    fun remainingBlockMs(nowMs: Long): Long = ((state.blockedUntilMs ?: nowMs) - nowMs).coerceAtLeast(0)
-
     private fun leaveFeed(nowMs: Long) {
         if (state.inFeed) {
             lastFeedSeenMs = nowMs
@@ -168,7 +160,7 @@ class SessionTracker(
     private fun rollDay(nowMs: Long) {
         val d = dayOf(nowMs)
         if (day != null && d != day) {
-            state = state.copy(todayMs = 0, todayByApp = emptyMap(), swipesToday = 0, blocksToday = 0)
+            state = state.copy(todayMs = 0, todayByApp = emptyMap(), blocksToday = 0)
         }
         day = d
         if (state.day != d) state = state.copy(day = d)

@@ -1,7 +1,6 @@
 package app.antiscroll.data
 
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
@@ -98,26 +97,10 @@ class GithubUpdates(context: Context, private val installedVersion: String) : Up
     companion object {
         const val LATEST_URL = "https://api.github.com/repos/TartexFumex/antiscroll/releases/latest"
 
-        /** Un seul contrôleur pour tout le processus : survit à la rotation de l'écran. */
+        /**
+         * Un seul contrôleur pour tout le processus : il survit à la rotation de l'écran, et
+         * [InstallResultReceiver] (créé par Android, sans référence à l'activité) le retrouve ici.
+         */
         @Volatile var controller: UpdateController? = null
-    }
-}
-
-/** Reçoit la réponse d'Android à l'installation de la mise à jour. */
-class InstallResultReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                @Suppress("DEPRECATION")
-                val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                else intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            }
-            PackageInstaller.STATUS_SUCCESS -> GithubUpdates.controller?.onInstallResult(null)
-            PackageInstaller.STATUS_FAILURE_ABORTED -> GithubUpdates.controller?.onInstallResult("Installation annulée.")
-            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                GithubUpdates.controller?.onInstallResult("Installation impossible : cette version n'est pas signée comme celle du téléphone.")
-            else -> GithubUpdates.controller?.onInstallResult("L'installation a échoué (code $status).")
-        }
     }
 }

@@ -52,11 +52,4 @@ class FeedDetector(private val rules: DetectionRules = DetectionRules.DEFAULT) {
     fun isShortsPager(className: String?, heightPx: Int, screenHeight: Int, canScrollDown: Boolean): Boolean =
         canScrollDown && screenHeight > 0 && heightPx >= screenHeight * 0.85 &&
             className.orEmpty().contains("ViewPager")
-
-    /**
-     * Un défilement vertical d'au moins la moitié de l'écran = on passe à la vidéo suivante.
-     * Les petits défilements (commentaires, description) ne comptent pas.
-     */
-    fun isVideoSwipe(scrollDeltaY: Int, screenHeight: Int): Boolean =
-        screenHeight > 0 && kotlin.math.abs(scrollDeltaY) >= screenHeight / 2
 }
