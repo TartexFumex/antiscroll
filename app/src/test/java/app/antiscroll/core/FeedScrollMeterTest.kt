@@ -37,6 +37,65 @@ class FeedScrollMeterTest {
         assertTrue(m.onScroll(8 * MINUTE))
     }
 
+    @Test fun `scroll events without movement do not use the budget`() {
+        val m = FeedScrollMeter(budgetMs = MINUTE)
+        // L'appli envoie des défilements toute seule sans que le fil bouge (vidéo, mise en page).
+        var t = 0L
+        while (t <= 5 * MINUTE) { assertFalse(m.onScroll(t, position = 3)); t += 300 }
+        assertEquals(0L, m.activeMs)
+    }
+
+    @Test fun `opening the app does not use the budget`() {
+        val m = FeedScrollMeter(budgetMs = MINUTE)
+        m.onAppOpened(0)
+        var t = 0L
+        while (t < 2 * SECOND) { m.onScroll(t); t += 100 }
+        assertEquals(0L, m.activeMs)
+    }
+
+    @Test fun `once over budget the app can be reopened`() {
+        val m = FeedScrollMeter(budgetMs = MINUTE)
+        m.scroll(0, MINUTE)
+        assertTrue(m.isExhausted)
+        // Réouverture : l'appli envoie des défilements en s'affichant (chargement, retour en haut).
+        val open = 3 * MINUTE
+        m.onAppOpened(open)
+        assertFalse(m.onScroll(open + 100, position = 0))
+        assertFalse(m.onScroll(open + 1_500))
+        // Ensuite, tant que le fil ne bouge pas (stories, messages…), rien ne se ferme.
+        assertFalse(m.onScroll(open + 5 * SECOND, position = 0))
+        assertFalse(m.onScroll(open + 6 * SECOND, position = 0))
+        // Faire défiler le fil le referme.
+        assertTrue(m.onScroll(open + 8 * SECOND, position = 1))
+    }
+
+    @Test fun `reopening where the feed was left does not close it`() {
+        val m = FeedScrollMeter(budgetMs = MINUTE)
+        var t = 0L
+        var i = 0
+        while (t <= MINUTE) { m.onScroll(t, position = i++ / 3); t += 300 }
+        m.onAppOpened(2 * MINUTE)
+        assertFalse(m.onScroll(2 * MINUTE + 3 * SECOND, position = 40))
+        assertTrue(m.onScroll(2 * MINUTE + 4 * SECOND, position = 41))
+    }
+
+    @Test fun `without a position any scroll after opening closes the feed`() {
+        val m = FeedScrollMeter(budgetMs = MINUTE)
+        m.scroll(0, MINUTE)
+        m.onAppOpened(2 * MINUTE)
+        assertFalse(m.onScroll(2 * MINUTE + 500))
+        assertTrue(m.onScroll(2 * MINUTE + 3 * SECOND))
+        assertTrue(m.onScroll(2 * MINUTE + 4 * SECOND, deltaY = 600))
+    }
+
+    @Test fun `ignored scrolls do not delay the rest`() {
+        val m = FeedScrollMeter(budgetMs = MINUTE)
+        m.scroll(0, MINUTE)
+        // Rouvrir l'appli souvent sans faire défiler le fil ne repousse pas la fin de la pause.
+        for (k in 2..10) { m.onAppOpened(k * MINUTE); m.onScroll(k * MINUTE + 100, position = 0) }
+        assertFalse(m.onScroll(12 * MINUTE, position = 5))
+    }
+
     @Test fun `a long rest gives the budget back`() {
         val m = FeedScrollMeter(budgetMs = MINUTE)
         m.scroll(0, MINUTE)
@@ -69,5 +128,6 @@ class FeedScrollMeterTest {
         assertFalse(r.isScrollableFeedScreen(setOf("com.instagram.android:id/reel_viewer_root")))
         assertFalse(r.isScrollableFeedScreen(setOf("com.instagram.android:id/row_thread_composer_edittext")))
         assertFalse(r.isScrollableFeedScreen(setOf("com.google.android.youtube:id/watch_player")))
+        assertFalse(r.isScrollableFeedScreen(setOf("com.instagram.android:id/inbox_refreshable_thread_list_recyclerview")))
     }
 }
