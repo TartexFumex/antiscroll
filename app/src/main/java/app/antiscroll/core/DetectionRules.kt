@@ -35,6 +35,8 @@ data class DetectionRules(
             "com.instagram.android:id/reel_viewer_root",
             "com.instagram.android:id/reel_viewer_media_container",
             "com.instagram.android:id/reel_viewer_texture_view",
+            // Liste des conversations Instagram (identifiant deviné).
+            "com.instagram.android:id/inbox_refreshable_thread_list_recyclerview",
             // Vidéo YouTube en cours (commentaires, description).
             "com.google.android.youtube:id/watch_player",
             "com.google.android.youtube:id/player_view",

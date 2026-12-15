@@ -50,6 +50,8 @@ class AntiscrollService : AccessibilityService() {
     private var lastScanAt = 0L
     private val ejector = EjectSequencer()
     private var lastFeedCloseAt = 0L
+    /** Dernière appli au premier plan (hors volet des notifications), pour repérer une réouverture. */
+    private var foregroundPkg: String? = null
     private lateinit var stats: StatsRepository
     private var lastSaved: app.antiscroll.core.DayStats? = null
 
@@ -113,6 +115,10 @@ class AntiscrollService : AccessibilityService() {
         lastScanAt = t
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString()
+        if (pkg != null && pkg != "com.android.systemui" && pkg != foregroundPkg) {
+            foregroundPkg = pkg
+            if (MonitoredApp.fromPackage(pkg) != null) feedMeter.onAppOpened(t)
+        }
         val ids = HashSet<String>()
         var pager = false
         if (MonitoredApp.fromPackage(pkg) != null) {
@@ -135,7 +141,10 @@ class AntiscrollService : AccessibilityService() {
         event.source?.getBoundsInScreen(r)
         if (!FeedScrollMeter.isFeedScroll(dx, dy, r.height(), screenHeight())) return
         val t = now()
-        if (!feedMeter.onScroll(t)) return
+        // Haut du premier post visible : bouge quand le fil défile, pas quand une vidéo se lance.
+        val offset = event.source?.getChild(0)?.let { c -> Rect().also(c::getBoundsInScreen).top }
+        val close = feedMeter.onScroll(t, event.fromIndex, dy, event.toIndex, offset)
+        if (!close) return
         val first = t - lastFeedCloseAt > 3 * Limits.SECOND
         if (first) {
             lastFeedCloseAt = t

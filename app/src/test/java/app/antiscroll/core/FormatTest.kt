@@ -26,4 +26,10 @@ class MessagesTest {
     @Test fun `block subtitle names the feed`() {
         assertEquals("20 min de Reels aujourd'hui.", blockSubtitle(20 * 60_000, MonitoredApp.INSTAGRAM))
     }
+
+    @Test fun `short durations for settings`() {
+        assertEquals("30 s", formatShortDuration(30))
+        assertEquals("2 min", formatShortDuration(120))
+        assertEquals("1 min 30", formatShortDuration(90))
+    }
 }

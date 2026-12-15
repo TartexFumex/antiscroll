@@ -33,6 +33,7 @@ class SettingsTest {
 
     @Test fun `feed scroll budget defaults to two minutes`() {
         assertEquals(2 * MINUTE, Settings().toLimits().feedScrollBudgetMs)
-        assertEquals(5 * MINUTE, Settings(feedScrollMinutes = 5).toLimits().feedScrollBudgetMs)
+        assertEquals(5 * MINUTE, Settings(feedScrollSeconds = 300).toLimits().feedScrollBudgetMs)
+        assertEquals(30_000L, Settings(feedScrollSeconds = 30).toLimits().feedScrollBudgetMs)
     }
 }
