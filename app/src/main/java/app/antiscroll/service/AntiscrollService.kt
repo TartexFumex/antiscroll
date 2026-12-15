@@ -141,7 +141,7 @@ class AntiscrollService : AccessibilityService() {
         event.source?.getBoundsInScreen(r)
         if (!FeedScrollMeter.isFeedScroll(dx, dy, r.height(), screenHeight())) return
         val t = now()
-        if (!feedMeter.onScroll(t, event.fromIndex, dy)) return
+        if (!feedMeter.onScroll(t, event.fromIndex, dy, event.toIndex)) return
         val first = t - lastFeedCloseAt > 3 * Limits.SECOND
         if (first) {
             lastFeedCloseAt = t
