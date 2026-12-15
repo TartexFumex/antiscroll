@@ -143,12 +143,7 @@ class AntiscrollService : AccessibilityService() {
             Toast.makeText(this, "Mode hardcore : trop de scroll sur ${screen.app.label}.", Toast.LENGTH_SHORT).show()
             scope.launch { persist() }
         }
-        ejector.onEject(t, entered = first).forEach { (delayMs, step) ->
-            scope.launch {
-                if (delayMs > 0) delay(delayMs)
-                performGlobalAction(if (step == GlobalStep.BACK) GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)
-            }
-        }
+        runSteps(ejector.onEject(t, entered = first))
         LiveStatus.set { it.copy(tracker = tracker.state) }
     }
 
@@ -184,28 +179,47 @@ class AntiscrollService : AccessibilityService() {
             is Action.Eject -> {
                 if (overlay.isShowing) overlay.hide()
                 // « Retour » puis « accueil » : un accueil direct met la vidéo YouTube en popup.
-                ejector.onEject(now(), action.entered).forEach { (delayMs, step) ->
-                    scope.launch {
-                        if (delayMs > 0) delay(delayMs)
-                        performGlobalAction(if (step == GlobalStep.BACK) GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)
-                    }
-                }
+                runSteps(ejector.onEject(now(), action.entered))
                 if (action.entered) {
                     Toast.makeText(this, "Mode hardcore : ${action.app.feedLabel} fermé.", Toast.LENGTH_SHORT).show()
                     scope.launch { persist() }
                 }
             }
             is Action.Block -> {
-                overlay.show(
-                    untilMs = action.untilMs,
-                    reason = action.reason,
-                    app = action.app,
-                    todayMs = tracker.state.todayByApp[action.app] ?: 0L,
-                )
+                val show = {
+                    overlay.show(
+                        untilMs = action.untilMs,
+                        reason = action.reason,
+                        app = action.app,
+                        todayMs = tracker.state.todayByApp[action.app] ?: 0L,
+                    )
+                }
+                if (overlay.isShowing) {
+                    show()
+                } else {
+                    // Mode classique aussi : « retour » (quitte les Shorts, arrête la vidéo) puis
+                    // « accueil », et seulement ensuite l'écran de blocage. Sinon YouTube met la vidéo en popup.
+                    ejector.onBlock(now(), overlayShowing = false)?.let { plan ->
+                        runSteps(plan.steps)
+                        scope.launch {
+                            delay(plan.overlayDelayMs)
+                            if (tracker.state.blockedUntilMs == action.untilMs) show()
+                        }
+                    }
+                }
                 scope.launch { persist() }
             }
         }
         LiveStatus.set { it.copy(tracker = tracker.state) }
+    }
+
+    private fun runSteps(steps: List<app.antiscroll.core.TimedStep>) {
+        steps.forEach { (delayMs, step) ->
+            scope.launch {
+                if (delayMs > 0) delay(delayMs)
+                performGlobalAction(if (step == GlobalStep.BACK) GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)
+            }
+        }
     }
 
     private suspend fun persist() {

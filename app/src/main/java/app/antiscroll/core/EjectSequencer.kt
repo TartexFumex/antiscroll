@@ -7,7 +7,14 @@ enum class GlobalStep { BACK, HOME }
 data class TimedStep(val delayMs: Long, val step: GlobalStep)
 
 /**
- * Comment fermer un flux en mode hardcore.
+ * Mode classique, fin de session : fermer le flux avec [steps], puis afficher l'écran de
+ * blocage [overlayDelayMs] après la décision (une fois les gestes faits, sinon l'écran de
+ * blocage recevrait lui-même le « retour »).
+ */
+data class BlockPlan(val steps: List<TimedStep>, val overlayDelayMs: Long)
+
+/**
+ * Comment fermer un flux (mode hardcore, et fin de session en mode classique).
  *
  * Un retour direct à l'accueil laisse YouTube passer la vidéo en mode incrustation (popup).
  * On fait donc d'abord « retour », qui quitte le flux à l'intérieur de l'appli et arrête la
@@ -17,6 +24,7 @@ data class TimedStep(val delayMs: Long, val step: GlobalStep)
 class EjectSequencer(
     private val backToHomeMs: Long = 400,
     private val retryMs: Long = 1_500,
+    private val overlayAfterHomeMs: Long = 300,
 ) {
     private var lastStartMs: Long? = null
 
@@ -24,6 +32,22 @@ class EjectSequencer(
         val last = lastStartMs
         if (!entered && last != null && nowMs - last < retryMs) return emptyList()
         lastStartMs = nowMs
-        return listOf(TimedStep(0, GlobalStep.BACK), TimedStep(backToHomeMs, GlobalStep.HOME))
+        return sequence()
     }
+
+    /**
+     * Mode classique : la session (ou la pause) bloque le flux. Si l'écran de blocage est déjà
+     * affiché, rien à fermer : il suffit de le garder ([overlayShowing] → null). Sinon on quitte
+     * d'abord le flux puis l'appli, comme en hardcore, pour que YouTube ne passe pas la vidéo
+     * en popup. Pendant qu'une séquence est en cours, on n'en relance pas d'autre.
+     */
+    fun onBlock(nowMs: Long, overlayShowing: Boolean): BlockPlan? {
+        if (overlayShowing) return null
+        val last = lastStartMs
+        if (last != null && nowMs - last < retryMs) return null
+        lastStartMs = nowMs
+        return BlockPlan(sequence(), backToHomeMs + overlayAfterHomeMs)
+    }
+
+    private fun sequence() = listOf(TimedStep(0, GlobalStep.BACK), TimedStep(backToHomeMs, GlobalStep.HOME))
 }

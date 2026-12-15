@@ -1,6 +1,7 @@
 package app.antiscroll.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,5 +26,24 @@ class EjectSequencerTest {
         val s = EjectSequencer()
         s.onEject(0, entered = true)
         assertEquals(sequence, s.onEject(200, entered = true))
+    }
+
+    @Test fun `classic block closes shorts then youtube before showing the countdown`() {
+        val plan = EjectSequencer().onBlock(0, overlayShowing = false)!!
+        assertEquals(sequence, plan.steps)
+        assertEquals(GlobalStep.BACK, plan.steps.first().step)
+        assertEquals(GlobalStep.HOME, plan.steps.last().step)
+        assertTrue(plan.overlayDelayMs > plan.steps.last().delayMs)
+    }
+
+    @Test fun `classic block does nothing while the countdown is already on screen`() {
+        assertNull(EjectSequencer().onBlock(0, overlayShowing = true))
+    }
+
+    @Test fun `classic block is not repeated every second while the sequence runs`() {
+        val s = EjectSequencer()
+        s.onBlock(0, overlayShowing = false)
+        assertNull(s.onBlock(1_000, overlayShowing = false))
+        assertEquals(sequence, s.onBlock(1_500, overlayShowing = false)!!.steps)
     }
 }
