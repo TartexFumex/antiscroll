@@ -19,6 +19,7 @@ import app.antiscroll.core.ScreenSnapshot
 import app.antiscroll.core.SessionTracker
 import app.antiscroll.core.SharedFeedGate
 import app.antiscroll.core.TimedStep
+import app.antiscroll.core.puzzle.PuzzleLock
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
 import app.antiscroll.data.StatsRepository
@@ -51,9 +52,11 @@ class AntiscrollService : AccessibilityService() {
     private val feedMeter = FeedScrollMeter()
     private val tracker = SessionTracker()
     private val ejector = EjectSequencer()
+    private val puzzleLock = PuzzleLock()
 
     // Sorties vers Android, créées à la connexion du service.
     private lateinit var overlay: BlockOverlay
+    private lateinit var puzzles: PuzzleOverlay
     private lateinit var notifier: Notifier
     private lateinit var stats: StatsRepository
 
@@ -70,6 +73,7 @@ class AntiscrollService : AccessibilityService() {
 
     override fun onServiceConnected() {
         overlay = BlockOverlay(this)
+        puzzles = PuzzleOverlay(this, onUnlocked = puzzleLock::unlock)
         notifier = Notifier(this)
         stats = StatsRepository(applicationContext)
         LiveStatus.set { it.copy(serviceRunning = true) }
@@ -124,12 +128,31 @@ class AntiscrollService : AccessibilityService() {
             foregroundPkg = pkg
             if (monitored) feedMeter.onAppOpened(t)
         }
+        if (checkPuzzleLock(t, pkg)) return
         // Les autres applis ne sont pas parcourues : seul leur nom de paquet compte.
         val snapshot = if (monitored) screenReader.read(root, pkg, screenHeight()) else ScreenSnapshot(pkg)
         screenIds = snapshot.viewIds
         current = sharedGate.apply(snapshot, detector.detect(snapshot, settings.enabledApps), t)
         LiveStatus.set { it.copy(detection = current) }
         apply(tracker.update(t, current))
+    }
+
+    /**
+     * Mode jeu : tant que la série de casse-têtes n'est pas réussie, toute appli surveillée
+     * ouverte est cachée derrière le jeu. Renvoie vrai si le jeu est affiché.
+     */
+    private fun checkPuzzleLock(t: Long, pkg: String?): Boolean {
+        val app = MonitoredApp.fromPackage(pkg)?.takeIf { it in settings.enabledApps }
+        if (puzzleLock.shouldShowGame(t, app, settings.puzzleGame, settings.hardcore)) {
+            if (overlay.isShowing) overlay.hide()
+            puzzles.show()
+            current = Detection.Ignored
+            LiveStatus.set { it.copy(detection = current) }
+            return true
+        }
+        // L'appli verrouillée a été quittée (accueil, autre appli) : le jeu disparaît avec elle.
+        if (puzzles.isShowing && app == null && pkg != DetectionRules.SYSTEM_UI_PACKAGE && pkg != packageName) puzzles.hide()
+        return false
     }
 
     private fun onScrolled(event: AccessibilityEvent) {
@@ -161,6 +184,7 @@ class AntiscrollService : AccessibilityService() {
         if (first) {
             lastFeedCloseAt = t
             tracker.onFeedClosed(t)
+            puzzleLock.onHardcoreClose(t, settings.puzzleGame)
             Toast.makeText(this, "Mode hardcore : trop de scroll sur ${screen.app.label}.", Toast.LENGTH_SHORT).show()
             scope.launch { persist() }
         }
@@ -178,6 +202,7 @@ class AntiscrollService : AccessibilityService() {
                 // « Retour » puis « accueil » : un accueil direct met la vidéo YouTube en popup.
                 runSteps(ejector.onEject(now(), action.entered))
                 if (action.entered) {
+                    puzzleLock.onHardcoreClose(now(), settings.puzzleGame)
                     Toast.makeText(this, "Mode hardcore : ${action.app.feedLabel} fermé.", Toast.LENGTH_SHORT).show()
                     scope.launch { persist() }
                 }
@@ -237,6 +262,7 @@ class AntiscrollService : AccessibilityService() {
 
     override fun onDestroy() {
         if (::overlay.isInitialized) overlay.hide()
+        if (::puzzles.isInitialized) puzzles.hide()
         LiveStatus.set { it.copy(serviceRunning = false) }
         scope.cancel()
         super.onDestroy()

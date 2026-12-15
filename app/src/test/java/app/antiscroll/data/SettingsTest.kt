@@ -36,4 +36,8 @@ class SettingsTest {
         assertEquals(5 * MINUTE, Settings(feedScrollSeconds = 300).toLimits().feedScrollBudgetMs)
         assertEquals(30_000L, Settings(feedScrollSeconds = 30).toLimits().feedScrollBudgetMs)
     }
+
+    @Test fun `game mode is off by default`() {
+        assertFalse(Settings().puzzleGame)
+    }
 }

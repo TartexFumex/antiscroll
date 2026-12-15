@@ -172,6 +172,8 @@ fun detectionLabel(d: Detection): String = when (d) {
 
 const val HARDCORE_ON_TEXT = "Shorts, Reels et TikTok se ferment dès l'ouverture, et le fil d'accueil après trop de scroll. Les limites de temps ci-dessous ne servent plus."
 
+const val PUZZLE_GAME_TEXT = "Après une fermeture, toutes les applis surveillées restent verrouillées : pour en rouvrir une, réussis 3 casse-têtes tirés au hasard en moins d'une minute."
+
 @Composable
 fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
     val p = LocalPalette.current
@@ -198,6 +200,11 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
                 }
             }
             SmallText("Par ouverture de l'appli. Stories, messages et vidéos regardées ne comptent pas.", size = 12.sp)
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Mode jeu", color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                AccentSwitch(settings.puzzleGame, { c -> onChange { it.copy(puzzleGame = c) } }, tag = "puzzle-toggle")
+            }
+            SmallText(PUZZLE_GAME_TEXT, size = 12.sp)
         }
     }
     AsCard(dimmed = !timed) {

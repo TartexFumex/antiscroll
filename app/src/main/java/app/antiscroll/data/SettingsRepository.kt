@@ -23,6 +23,8 @@ data class Settings(
     val hardcore: Boolean = false,
     /** Mode hardcore : secondes autorisées dans le fil d'accueil. */
     val feedScrollSeconds: Int = 120,
+    /** Mode hardcore, option « jeu » : après une fermeture, casse-têtes à résoudre pour rouvrir les applis. */
+    val puzzleGame: Boolean = false,
 ) {
     fun toLimits() = Limits(
         sessionMaxMs = sessionMinutes * Limits.MINUTE,
@@ -52,6 +54,7 @@ class SettingsRepository(private val context: Context) {
         /** Ancien réglage en minutes (v0.1.4), repris s'il n'y a pas encore de réglage en secondes. */
         val feedScrollOldMinutes = intPreferencesKey("feed_scroll_min")
         val feedScroll = intPreferencesKey("feed_scroll_s")
+        val puzzleGame = booleanPreferencesKey("puzzle_game")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
@@ -66,6 +69,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.warn] = s.warnEnabled
             prefs[K.hardcore] = s.hardcore
             prefs[K.feedScroll] = s.feedScrollSeconds
+            prefs[K.puzzleGame] = s.puzzleGame
         }
     }
 
@@ -80,6 +84,7 @@ class SettingsRepository(private val context: Context) {
             warnEnabled = this[K.warn] ?: d.warnEnabled,
             hardcore = this[K.hardcore] ?: d.hardcore,
             feedScrollSeconds = this[K.feedScroll] ?: this[K.feedScrollOldMinutes]?.let { it * 60 } ?: d.feedScrollSeconds,
+            puzzleGame = this[K.puzzleGame] ?: d.puzzleGame,
         )
     }
 }

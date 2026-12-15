@@ -1,0 +1,317 @@
+package app.antiscroll.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.antiscroll.core.formatCountdown
+import app.antiscroll.core.puzzle.Anagram
+import app.antiscroll.core.puzzle.Arithmetic
+import app.antiscroll.core.puzzle.MemoryGrid
+import app.antiscroll.core.puzzle.NumberOrder
+import app.antiscroll.core.puzzle.NumberSequence
+import app.antiscroll.core.puzzle.PuzzleRules
+import app.antiscroll.core.puzzle.SeriesStep
+import kotlinx.coroutines.delay
+
+/** Couleurs des tuiles du jeu, sur le fond bleu canard de l'écran de blocage. */
+private object GameColors {
+    val tile = Color(0xFF1A4A4B)
+    val line = Color(0xFF2C5B5B)
+    val muted = Color(0xFFC9D3CF)
+}
+
+/** Durée d'affichage des cases à retenir (Mémoire de cases). */
+const val MEMORY_SHOW_MS = 2_000L
+
+/**
+ * Mode jeu : série de casse-têtes à finir en moins d'une minute pour rouvrir les applis.
+ * Une erreur ou le temps écoulé tire une nouvelle série. [clock] et [rules] sont injectables pour les tests.
+ */
+@Composable
+fun PuzzleGameScreen(
+    onUnlocked: () -> Unit,
+    onHome: () -> Unit,
+    rules: PuzzleRules = remember { PuzzleRules() },
+    clock: () -> Long = System::currentTimeMillis,
+    memoryShowMs: Long = MEMORY_SHOW_MS,
+) {
+    var series by remember { mutableStateOf(rules.newSeries(clock())) }
+    var now by remember { mutableLongStateOf(clock()) }
+    var lastFailure by remember { mutableStateOf<SeriesStep.Reason?>(null) }
+    var unlocked by remember { mutableStateOf(false) }
+
+    fun handle(step: SeriesStep?) {
+        when (step) {
+            null -> Unit
+            is SeriesStep.Next -> series = step.series
+            is SeriesStep.Restart -> { series = step.series; lastFailure = step.reason }
+            SeriesStep.Unlocked -> if (!unlocked) { unlocked = true; onUnlocked() }
+        }
+        now = clock()
+    }
+
+    LaunchedEffect(series.attempt) {
+        while (!unlocked) {
+            delay(250)
+            now = clock()
+            handle(rules.onTick(series, now))
+        }
+    }
+    val solved = { handle(rules.onSolved(series, clock())) }
+    val failed = { handle(rules.onFailed(series, clock())) }
+    val left = series.remainingMs(now)
+
+    Column(
+        Modifier.fillMaxSize().background(BlockColors.background).padding(horizontal = 24.dp, vertical = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GameText("Antiscroll · jeu", color = GameColors.muted, weight = FontWeight.Bold, size = 14.sp, modifier = Modifier.weight(1f))
+            GameText("Défi ${series.step} / ${series.size}", color = GameColors.muted, weight = FontWeight.Bold, size = 14.sp, modifier = Modifier.testTag("puzzle-step"))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(GameColors.line)) {
+                Box(Modifier.fillMaxWidth(left.toFloat() / series.timeLimitMs).height(8.dp).clip(RoundedCornerShape(4.dp)).background(BlockColors.ring))
+            }
+            GameText(formatCountdown(left), size = 18.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("puzzle-timer"))
+        }
+        lastFailure?.let {
+            GameText(
+                if (it == SeriesStep.Reason.TIME_UP) "Temps écoulé : nouvelle série." else "Raté : nouvelle série.",
+                color = BlockColors.ring, size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.testTag("puzzle-restart"),
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            // Clé : chaque nouveau défi (ou nouvelle série) repart d'un état vierge.
+            key(series.attempt, series.index) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GameText(series.current.kind.title, size = 30.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("puzzle-title"))
+                }
+                when (val p = series.current) {
+                    is Arithmetic -> ArithmeticGame(p, solved, failed)
+                    is NumberSequence -> SequenceGame(p, solved, failed)
+                    is MemoryGrid -> MemoryGame(p, solved, failed, memoryShowMs)
+                    is NumberOrder -> NumberOrderGame(p, solved, failed)
+                    is Anagram -> AnagramGame(p, solved, failed)
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = onHome,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, GameColors.line),
+        ) { GameText("Retour à l'accueil", size = 15.sp, weight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+private fun GameText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = BlockColors.ink,
+    size: TextUnit = 16.sp,
+    weight: FontWeight = FontWeight.Normal,
+    align: TextAlign? = null,
+) = Text(text, modifier, color = color, fontSize = size, fontWeight = weight, fontFamily = Manrope, textAlign = align)
+
+@Composable
+private fun Instruction(text: String) = GameText(text, color = GameColors.muted, size = 15.sp)
+
+/** Tuile de jeu : bouton arrondi, plein (bleu clair) quand [on]. */
+@Composable
+private fun Tile(
+    label: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+    on: Boolean = false,
+    enabled: Boolean = true,
+    size: TextUnit = 24.sp,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(60.dp).testTag(tag),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, if (on) BlockColors.ring else GameColors.line),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (on) BlockColors.ring else GameColors.tile,
+            contentColor = if (on) BlockColors.background else BlockColors.ink,
+            disabledContainerColor = if (on) BlockColors.ring else GameColors.tile.copy(alpha = .4f),
+            disabledContentColor = if (on) BlockColors.background else BlockColors.ink.copy(alpha = .35f),
+        ),
+    ) { Text(label, fontSize = size, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, maxLines = 1) }
+}
+
+@Composable
+private fun <T> TileGrid(items: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { cell(it, Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Panel(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(GameColors.tile)
+            .border(1.dp, GameColors.line, RoundedCornerShape(24.dp)).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) { content() }
+}
+
+/* ---------- 1. Calcul mental ---------- */
+
+@Composable
+private fun ArithmeticGame(p: Arithmetic, onSolved: () -> Unit, onFailed: () -> Unit) {
+    var input by remember { mutableStateOf("") }
+    Instruction("Résous le calcul et valide.")
+    Panel {
+        GameText(p.question, size = 40.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("arith-question"))
+        Box(
+            Modifier.width(160.dp).height(54.dp).clip(RoundedCornerShape(14.dp)).background(BlockColors.background)
+                .border(2.dp, BlockColors.ring, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) { GameText(input.ifEmpty { "?" }, size = 28.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("arith-input")) }
+    }
+    val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK")
+    TileGrid(keys, 3) { k, m ->
+        when (k) {
+            "⌫" -> Tile(k, "key-del", m, size = 20.sp) { input = input.dropLast(1) }
+            "OK" -> Tile(k, "key-ok", m, on = true, enabled = input.isNotEmpty(), size = 18.sp) {
+                if (p.check(input)) onSolved() else onFailed()
+            }
+            else -> Tile(k, "key-$k", m) { if (input.length < 4) input += k }
+        }
+    }
+}
+
+/* ---------- 2. Suite logique ---------- */
+
+@Composable
+private fun SequenceGame(p: NumberSequence, onSolved: () -> Unit, onFailed: () -> Unit) {
+    Instruction("Quel nombre vient ensuite ?")
+    Panel {
+        GameText(
+            (p.terms.map { it.toString() } + "?").joinToString("   "),
+            size = 26.sp, weight = FontWeight.ExtraBold, align = TextAlign.Center, modifier = Modifier.testTag("sequence-terms"),
+        )
+    }
+    TileGrid(p.options, 2) { o, m ->
+        Tile(o.toString(), "option-$o", m) { if (p.check(o)) onSolved() else onFailed() }
+    }
+}
+
+/* ---------- 3. Mémoire de cases ---------- */
+
+@Composable
+private fun MemoryGame(p: MemoryGrid, onSolved: () -> Unit, onFailed: () -> Unit, showMs: Long) {
+    var showing by remember { mutableStateOf(true) }
+    val tapped = remember { mutableStateListOf<Int>() }
+    LaunchedEffect(Unit) { delay(showMs); showing = false }
+    Instruction(if (showing) "Retiens les cases allumées…" else "Touche les ${p.lit.size} cases qui étaient allumées.")
+    TileGrid((0 until p.cells).toList(), p.columns) { i, m ->
+        val on = if (showing) i in p.lit else i in tapped
+        Box(
+            m.aspectRatio(1f).testTag("cell-$i"),
+        ) {
+            Tile("", "cell-btn-$i", Modifier.fillMaxSize(), on = on, enabled = !showing && i !in tapped) {
+                if (!p.isCorrectTap(i)) onFailed()
+                else {
+                    tapped += i
+                    if (p.isComplete(tapped.toSet())) onSolved()
+                }
+            }
+        }
+    }
+}
+
+/* ---------- 4. Nombres dans l'ordre ---------- */
+
+@Composable
+private fun NumberOrderGame(p: NumberOrder, onSolved: () -> Unit, onFailed: () -> Unit) {
+    var done by remember { mutableIntStateOf(0) }
+    Instruction("Touche les nombres de 1 à ${p.count}, dans l'ordre.")
+    GameText("$done / ${p.count}", color = GameColors.muted, size = 14.sp, modifier = Modifier.testTag("order-progress"))
+    TileGrid(p.layout, 3) { n, m ->
+        Tile(n.toString(), "num-$n", m, on = n <= done, enabled = n > done) {
+            if (!p.isCorrectTap(done, n)) onFailed()
+            else {
+                done = n
+                if (done == p.count) onSolved()
+            }
+        }
+    }
+}
+
+/* ---------- 5. Mot mélangé ---------- */
+
+@Composable
+private fun AnagramGame(p: Anagram, onSolved: () -> Unit, onFailed: () -> Unit) {
+    /** Indices des lettres choisies, dans l'ordre. */
+    val picked = remember { mutableStateListOf<Int>() }
+    Instruction("Remets les lettres dans l'ordre pour retrouver le mot.")
+    Panel {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            p.letters.indices.forEach { slot ->
+                Box(
+                    Modifier.size(34.dp, 44.dp).clip(RoundedCornerShape(10.dp)).background(BlockColors.background)
+                        .border(1.dp, GameColors.line, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { GameText(picked.getOrNull(slot)?.let { p.letters[it].toString() } ?: "", size = 20.sp, weight = FontWeight.ExtraBold) }
+            }
+        }
+    }
+    TileGrid(p.letters.indices.toList(), 4) { i, m ->
+        Tile(p.letters[i].toString(), "letter-$i", m, enabled = i !in picked) { picked += i }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Tile("Effacer", "anagram-del", Modifier.weight(1f), size = 16.sp, enabled = picked.isNotEmpty()) { picked.removeAt(picked.lastIndex) }
+        Tile("Valider", "anagram-ok", Modifier.weight(1f), on = true, size = 16.sp, enabled = picked.size == p.letters.size) {
+            if (p.check(picked.map { p.letters[it] }.joinToString("")))  onSolved() else onFailed()
+        }
+    }
+}
