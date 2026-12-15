@@ -3,6 +3,8 @@ package app.antiscroll.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -124,8 +126,19 @@ fun Chip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () 
     Box(
         Modifier.clip(RoundedCornerShape(50)).background(if (selected) p.chipOn else p.chip)
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-    ) { Text(label, color = if (selected) p.chipOnText else p.ink, fontWeight = FontWeight.Bold) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) { Text(label, color = if (selected) p.chipOnText else p.ink, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+}
+
+/** Rangée de puces qui passe à la ligne quand l'écran est étroit (petit téléphone, grande police). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChipRow(content: @Composable () -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) { content() }
 }
 
 @Composable

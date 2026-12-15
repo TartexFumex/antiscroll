@@ -171,15 +171,15 @@ fun detectionLabel(d: Detection): String = when (d) {
 
 /* ---------- Limites ---------- */
 
-const val HARDCORE_ON_TEXT = "Shorts, Reels et TikTok se ferment dès l'ouverture, et le fil d'accueil après trop de scroll. Les limites de temps ci-dessous ne servent plus."
+const val HARDCORE_ON_TEXT = "Ferme Shorts, Reels et TikTok dès l'ouverture, et le fil d'accueil après trop de scroll."
 
-const val PUZZLE_GAME_TEXT = "Après une fermeture, toutes les applis surveillées restent verrouillées : pour en rouvrir une, réussis une série de casse-têtes tirés au hasard, en temps limité."
+const val PUZZLE_GAME_TEXT = "Des casse-têtes à réussir pour rouvrir les applis."
 
 /** Ce que change le niveau du mode jeu, affiché sous les puces. */
 fun difficultyText(d: Difficulty): String = when (d) {
     Difficulty.EASY -> "3 casse-têtes en 1 min."
-    Difficulty.HARD -> "4 casse-têtes en 1 min : calculs à 3 chiffres, suites à taper, mémoire 4×4, nombres de 1 à 20, mots de 8 lettres."
-    Difficulty.EXTREME -> "5 casse-têtes en 45 s : deux opérations, suites à taper, mémoire 5×5 très rapide, 1-A-2-B…, mots de 9 à 10 lettres."
+    Difficulty.HARD -> "4 casse-têtes plus durs en 1 min."
+    Difficulty.EXTREME -> "5 casse-têtes très durs en 45 s."
 }
 
 @Composable
@@ -192,22 +192,15 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
             Text("Mode hardcore", color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
             AccentSwitch(settings.hardcore, { c -> onChange { it.copy(hardcore = c) } }, tag = "hardcore-toggle")
         }
-        SmallText(
-            if (settings.hardcore) HARDCORE_ON_TEXT
-            else "Ferme Shorts, Reels et TikTok dès leur ouverture, sans compte à rebours.",
-        )
+        SmallText(HARDCORE_ON_TEXT)
         if (settings.hardcore) {
             LabelValueRow("Scroll du fil d'accueil", formatShortDuration(settings.feedScrollSeconds))
-            // Cinq choix : la rangée défile si l'écran est trop étroit.
-            Row(
-                Modifier.padding(top = 2.dp).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            // Les puces passent à la ligne si l'écran est trop étroit.
+            ChipRow {
                 Settings.FEED_SCROLL_CHOICES.forEach { s ->
                     Chip(formatShortDuration(s), settings.feedScrollSeconds == s) { onChange { it.copy(feedScrollSeconds = s) } }
                 }
             }
-            SmallText("Par ouverture de l'appli. Stories, messages et vidéos regardées ne comptent pas.", size = 12.sp)
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Mode jeu", color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 AccentSwitch(settings.puzzleGame, { c -> onChange { it.copy(puzzleGame = c) } }, tag = "puzzle-toggle")
@@ -215,7 +208,7 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
             SmallText(PUZZLE_GAME_TEXT, size = 12.sp)
             if (settings.puzzleGame) {
                 LabelValueRow("Niveau du jeu", settings.puzzleDifficulty.label)
-                Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipRow {
                     Difficulty.entries.forEach { d ->
                         Chip(d.label, settings.puzzleDifficulty == d) { onChange { it.copy(puzzleDifficulty = d) } }
                     }

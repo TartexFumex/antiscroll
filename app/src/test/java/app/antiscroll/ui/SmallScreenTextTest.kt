@@ -1,0 +1,109 @@
+package app.antiscroll.ui
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.antiscroll.core.puzzle.Anagram
+import app.antiscroll.core.puzzle.Difficulty
+import app.antiscroll.core.puzzle.NumberOrder
+import app.antiscroll.core.puzzle.Puzzle
+import app.antiscroll.core.puzzle.PuzzleFactory
+import app.antiscroll.core.puzzle.PuzzleRules
+import app.antiscroll.data.Settings
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Très petit écran (320 dp de large) et police à 150 % : aucun texte de bouton ou de puce ne doit
+ * passer à la ligne ni être coupé (bugs vus sur Galaxy A56 : « 1 » au lieu de « 12 », « 2 mi », « Extrê-me »).
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w320dp-h640dp-xhdpi")
+// Vrai moteur de rendu : sinon Robolectric ne mesure pas la largeur réelle des textes.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SmallScreenTextTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Before fun bigFont() = RuntimeEnvironment.setFontScale(1.5f)
+
+    /** Chaque texte [label] tient sur une ligne, sans être coupé. */
+    private fun assertOnOneLine(vararg labels: String) {
+        labels.forEach { label ->
+            val nodes = rule.onAllNodesWithText(label, useUnmergedTree = true).fetchSemanticsNodes()
+            check(nodes.isNotEmpty()) { "« $label » introuvable" }
+            nodes.forEach { node ->
+                val results = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+                val layout = results.single()
+                assertEquals("« $label » passe à la ligne", 1, layout.lineCount)
+                val inked = layout.getLineRight(0) - layout.getLineLeft(0)
+                assertTrue("« $label » est coupé : $inked px pour ${layout.size.width} px", inked <= layout.size.width + 1)
+            }
+        }
+    }
+
+    private fun play(d: Difficulty, puzzle: Puzzle) {
+        rule.setContent { PuzzleGameScreen({}, {}, PuzzleRules(d) { listOf(puzzle) }, { 0L }, memoryShowMs = 1_000_000L) }
+    }
+
+    @Test fun `numbers 1 to 20 fit in their tiles`() {
+        play(Difficulty.HARD, NumberOrder((1..20).toList().shuffled(Random(1))))
+        assertOnOneLine(*(1..20).map { it.toString() }.toTypedArray())
+    }
+
+    @Test fun `numbers and letters fit in extreme`() {
+        play(Difficulty.EXTREME, PuzzleFactory(Random(2), Difficulty.EXTREME).numberOrder())
+        assertOnOneLine("1", "8", "A", "H")
+    }
+
+    @Test fun `keypad keys fit`() {
+        play(Difficulty.EXTREME, PuzzleFactory(Random(3), Difficulty.EXTREME).arithmetic())
+        assertOnOneLine("1", "0", "OK", "⌫")
+    }
+
+    @Test fun `typed sequence keypad fits`() {
+        play(Difficulty.HARD, PuzzleFactory(Random(4), Difficulty.HARD).sequence())
+        assertOnOneLine("9", "OK")
+    }
+
+    @Test fun `sequence choices fit`() {
+        val p = PuzzleFactory(Random(5), Difficulty.EASY).sequence()
+        play(Difficulty.EASY, p)
+        assertOnOneLine(*p.options.map { it.toString() }.toTypedArray())
+    }
+
+    @Test fun `ten letter word and its buttons fit`() {
+        play(Difficulty.EXTREME, Anagram("ORDINATEUR", "RUETANIDRO".toList()))
+        assertOnOneLine("Effacer", "Valider", "T", "N")
+    }
+
+    @Test fun `hardcore settings chips fit`() {
+        rule.setContent {
+            AntiscrollTheme(dark = true) {
+                AntiscrollApp(2, {}) { LimitsScreen(Settings(hardcore = true, puzzleGame = true, puzzleDifficulty = Difficulty.EXTREME)) {} }
+            }
+        }
+        Settings.FEED_SCROLL_CHOICES.forEach { rule.onAllNodesWithText(app.antiscroll.core.formatShortDuration(it), useUnmergedTree = true)[0].performScrollTo() }
+        assertOnOneLine("15 s", "30 s", "1 min", "5 min")
+        rule.onAllNodesWithText("Difficile", useUnmergedTree = true)[0].performScrollTo()
+        assertOnOneLine("Facile", "Difficile")
+        // « Extrême » est aussi la valeur affichée à droite de « Niveau du jeu » : les deux tiennent.
+        assertOnOneLine("Extrême")
+    }
+
+    @Test fun `classic settings chips fit`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
+        assertOnOneLine("2", "15", "30")
+    }
+}
