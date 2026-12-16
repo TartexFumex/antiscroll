@@ -75,6 +75,10 @@ fun PuzzleGameScreen(
     rules: PuzzleRules = remember { PuzzleRules() },
     clock: () -> Long = System::currentTimeMillis,
     memoryShowMs: Long = rules.difficulty.memoryShowMs,
+    /** Texte du bouton de sortie : « Retour à la pause » quand le jeu est lancé depuis l'écran de blocage. */
+    homeLabel: String = "Retour à l'accueil",
+    /** En-tête : « Antiscroll · jeu » (mode hardcore) ou « Antiscroll · mini-jeu » (mode classique). */
+    header: String = "Antiscroll · jeu",
 ) {
     var series by remember { mutableStateOf(rules.newSeries(clock())) }
     var now by remember { mutableLongStateOf(clock()) }
@@ -107,7 +111,7 @@ fun PuzzleGameScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GameText("Antiscroll · jeu", color = GameColors.muted, weight = FontWeight.Bold, size = 14.sp, modifier = Modifier.weight(1f))
+            GameText(header, color = GameColors.muted, weight = FontWeight.Bold, size = 14.sp, modifier = Modifier.weight(1f))
             GameText("Défi ${series.step} / ${series.size}", color = GameColors.muted, weight = FontWeight.Bold, size = 14.sp, modifier = Modifier.testTag("puzzle-step"))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -141,7 +145,7 @@ fun PuzzleGameScreen(
             modifier = Modifier.fillMaxWidth().height(48.dp),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, GameColors.line),
-        ) { GameText("Retour à l'accueil", size = 15.sp, weight = FontWeight.Bold) }
+        ) { GameText(homeLabel, size = 15.sp, weight = FontWeight.Bold) }
     }
 }
 

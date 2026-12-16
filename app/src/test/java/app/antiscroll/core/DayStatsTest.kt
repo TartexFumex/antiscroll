@@ -13,6 +13,15 @@ class DayStatsTest {
         assertEquals(DayStats(1), DayStats.decode(DayStats.encode(DayStats(1))))
     }
 
+    @Test fun `mini game bonus is stored and old entries still read`() {
+        val withBonus = d.copy(bonusMs = 3 * MINUTE)
+        assertEquals("20435|YOUTUBE=1260000,INSTAGRAM=1020000|3|180000", DayStats.encode(withBonus))
+        assertEquals(withBonus, DayStats.decode(DayStats.encode(withBonus)))
+        // Format d'avant les mini-jeux : inchangé quand il n'y a pas de bonus.
+        assertEquals("20435|YOUTUBE=1260000,INSTAGRAM=1020000|3", DayStats.encode(d))
+        assertEquals(d, DayStats.decode("20435|YOUTUBE=1260000,INSTAGRAM=1020000|3"))
+    }
+
     @Test fun `total sums apps`() = assertEquals(38 * MINUTE, d.totalMs)
 
     @Test fun `corrupt entries are skipped`() {

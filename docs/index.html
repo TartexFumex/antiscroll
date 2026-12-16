@@ -71,6 +71,7 @@
   .clair { background: var(--carte); }
 
   .grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grille.deux { grid-template-columns: repeat(2, 1fr); }
   .carte { background: var(--carte); border-radius: var(--rayon); padding: 26px; border: 1px solid var(--sable-fonce); }
   .clair .carte { background: var(--sable); }
   .carte h3 { margin: 12px 0 6px; font-size: 19px; }
@@ -146,7 +147,7 @@
     .hero { grid-template-columns: 1fr; padding: 24px 22px 56px; gap: 40px; }
     .tel { width: 210px; }
     nav.liens { gap: 14px; font-size: 14px; }
-    .grille, .hardcore, .contrib, .jeu { grid-template-columns: 1fr; }
+    .grille, .grille.deux, .hardcore, .contrib, .jeu { grid-template-columns: 1fr; }
     .jeu { padding: 24px; }
     .ecran.casse-tete { padding: 16px 12px; gap: 7px; }
     .casse-tete .haut { font-size: 9px; }
@@ -288,7 +289,7 @@
         </div>
       </div>
 
-      <div class="grille" style="margin-top:20px">
+      <div class="grille deux" style="margin-top:20px">
         <div class="carte">
           <div class="pastille">⏱</div>
           <h3>Durée à ton goût</h3>
@@ -298,6 +299,11 @@
           <div class="pastille">◐</div>
           <h3>Pas de triche</h3>
           <p>Pendant un blocage, rouvrir l'appli ne sert à rien : l'écran de pause revient tant que le compte à rebours n'est pas fini.</p>
+        </div>
+        <div class="carte">
+          <div class="pastille">?</div>
+          <h3>Gagne du temps avec les mini-jeux</h3>
+          <p>Sur l'écran de pause, un bouton « Mini-jeu » lance les casse-têtes du mode jeu. Réussis la série : 10 % d'attente en moins. Au plafond du jour, une série réussie te rend 5 % du plafond (3 min pour 1 h).</p>
         </div>
         <div class="carte">
           <div class="pastille">✓</div>
@@ -343,7 +349,7 @@
             <li><b>Difficile</b> 4 casse-têtes en 1 min : calculs à 3 chiffres, suites à taper, mémoire 4×4, nombres de 1 à 20, mots de 8 lettres.</li>
             <li><b>Extrême</b> 5 casse-têtes en 45 s : deux opérations, mémoire 5×5 express, 1-A-2-B…, mots de 9 à 10 lettres.</li>
           </ul>
-          <p class="petit">Une erreur ou le temps écoulé, et c'est une nouvelle série. À activer sous le mode hardcore, dans l'onglet Limites.</p>
+          <p class="petit">Une erreur ou le temps écoulé, et c'est une nouvelle série. À activer sous le mode hardcore, dans l'onglet Limites. Les mêmes casse-têtes et niveaux servent aux mini-jeux du mode normal.</p>
         </div>
         <div class="tel" aria-hidden="true">
           <div class="ecran casse-tete">

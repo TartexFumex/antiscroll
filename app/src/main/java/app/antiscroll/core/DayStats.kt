@@ -5,17 +5,20 @@ data class DayStats(
     val epochDay: Long,
     val byApp: Map<MonitoredApp, Long> = emptyMap(),
     val blocks: Int = 0,
+    /** Temps gagné aux mini-jeux ce jour-là, ajouté au plafond quotidien. */
+    val bonusMs: Long = 0,
 ) {
     val totalMs: Long get() = byApp.values.sum()
 
     companion object {
-        /** "20435|YOUTUBE=1260000,INSTAGRAM=1020000|3" */
+        /** "20435|YOUTUBE=1260000,INSTAGRAM=1020000|3", plus "|90000" si du temps a été gagné aux mini-jeux. */
         fun encode(d: DayStats): String =
-            "${d.epochDay}|" + d.byApp.entries.sortedBy { it.key.ordinal }.joinToString(",") { "${it.key.name}=${it.value}" } + "|${d.blocks}"
+            "${d.epochDay}|" + d.byApp.entries.sortedBy { it.key.ordinal }.joinToString(",") { "${it.key.name}=${it.value}" } + "|${d.blocks}" +
+                (if (d.bonusMs > 0) "|${d.bonusMs}" else "")
 
         fun decode(s: String): DayStats? {
             val parts = s.split('|')
-            if (parts.size != 3) return null
+            if (parts.size != 3 && parts.size != 4) return null
             val day = parts[0].toLongOrNull() ?: return null
             val blocks = parts[2].toIntOrNull() ?: return null
             val byApp = parts[1].split(',').filter { it.isNotBlank() }.mapNotNull { kv ->
@@ -23,7 +26,8 @@ data class DayStats(
                 val app = MonitoredApp.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
                 app to (v.toLongOrNull() ?: return@mapNotNull null)
             }.toMap()
-            return DayStats(day, byApp, blocks)
+            val bonus = if (parts.size == 4) parts[3].toLongOrNull() ?: return null else 0L
+            return DayStats(day, byApp, blocks, bonus)
         }
     }
 }
@@ -55,6 +59,7 @@ fun todayView(live: TrackerState, history: Collection<DayStats>, today: Long): T
         todayMs = savedDay?.totalMs ?: 0,
         todayByApp = savedDay?.byApp.orEmpty(),
         blocksToday = savedDay?.blocks ?: 0,
+        dailyBonusMs = savedDay?.bonusMs ?: 0,
     )
     return TodayView(todayState, week)
 }

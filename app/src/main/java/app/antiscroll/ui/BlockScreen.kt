@@ -4,13 +4,20 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -41,7 +48,13 @@ fun blockTitle(reason: BlockReason) = when (reason) {
     BlockReason.SESSION_LIMIT -> "Respire."
 }
 
-/** Écran de blocage du design Calme. [clock] est injectable pour les tests. */
+/**
+ * Écran de blocage du design Calme. [clock] est injectable pour les tests.
+ *
+ * Mode classique : si [miniGameText] est donné, un bouton « Mini-jeu » ([onMiniGame]) permet de
+ * gagner du temps (pause raccourcie ou plafond du jour rallongé). [notice] annonce le dernier gain.
+ * [totalMs] est la durée complète de la pause, pour que l'anneau reste juste après un gain.
+ */
 @Composable
 fun BlockScreen(
     untilMs: Long,
@@ -50,49 +63,74 @@ fun BlockScreen(
     todayMs: Long,
     onHome: () -> Unit,
     clock: () -> Long = System::currentTimeMillis,
+    totalMs: Long? = null,
+    miniGameText: String? = null,
+    onMiniGame: () -> Unit = {},
+    notice: String? = null,
 ) {
     var now by remember { mutableLongStateOf(clock()) }
-    val total = remember(untilMs) { (untilMs - clock()).coerceAtLeast(1) }
+    val start = remember(untilMs) { clock() }
+    val total = remember(untilMs, totalMs) { maxOf(totalMs ?: 0L, untilMs - start, 1L) }
     LaunchedEffect(untilMs) {
         while (now < untilMs) { delay(250); now = clock() }
     }
     val left = (untilMs - now).coerceAtLeast(0)
-    Column(
-        Modifier.fillMaxSize()
-            .background(BlockColors.background)
-            .padding(horizontal = 28.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Antiscroll", color = BlockColors.ink.copy(alpha = .7f), fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = Manrope)
-            Text(blockTitle(reason), color = BlockColors.ink, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, textAlign = TextAlign.Center)
-            Text(blockSubtitle(todayMs, app), color = BlockColors.ink.copy(alpha = .85f), fontSize = 16.sp, fontFamily = Manrope, textAlign = TextAlign.Center)
-        }
-        Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = 14.dp.toPx()
-                drawArc(BlockColors.track, 0f, 360f, false, style = Stroke(w))
-                drawArc(BlockColors.ring, -90f, 360f * left / total, false, style = Stroke(w, cap = StrokeCap.Round))
+    // Défile sur les petits écrans ou avec une grande police : aucun bouton n'est coupé.
+    BoxWithConstraints(Modifier.fillMaxSize().background(BlockColors.background)) {
+        val ring = if (maxHeight < 680.dp) 190.dp else 240.dp
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 28.dp, vertical = if (maxHeight < 680.dp) 28.dp else 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Antiscroll", color = BlockColors.ink.copy(alpha = .7f), fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = Manrope)
+                Text(blockTitle(reason), color = BlockColors.ink, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, textAlign = TextAlign.Center, lineHeight = 38.sp)
+                Text(blockSubtitle(todayMs, app), color = BlockColors.ink.copy(alpha = .85f), fontSize = 16.sp, fontFamily = Manrope, textAlign = TextAlign.Center)
+                notice?.let {
+                    Text(it, color = BlockColors.ring, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Manrope, textAlign = TextAlign.Center, modifier = Modifier.testTag("block-notice"))
+                }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(formatCountdown(left), color = BlockColors.ink, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope)
-                if (left > 0) Text("inspire… expire…", color = BlockColors.ink.copy(alpha = .75f), fontSize = 13.sp, fontFamily = Manrope)
+            Box(Modifier.padding(vertical = 16.dp).size(ring), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = 14.dp.toPx()
+                    drawArc(BlockColors.track, 0f, 360f, false, style = Stroke(w))
+                    drawArc(BlockColors.ring, -90f, 360f * left / total, false, style = Stroke(w, cap = StrokeCap.Round))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(formatCountdown(left), color = BlockColors.ink, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, modifier = Modifier.testTag("block-countdown"))
+                    if (left > 0) Text("inspire… expire…", color = BlockColors.ink.copy(alpha = .75f), fontSize = 13.sp, fontFamily = Manrope)
+                }
             }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                if (left > 0) "${app.label} reste verrouillé jusqu'à la fin du compte à rebours."
-                else "Pause terminée. Tu peux reprendre, ou faire autre chose.",
-                color = BlockColors.ink.copy(alpha = .8f), textAlign = TextAlign.Center, fontSize = 14.sp, fontFamily = Manrope,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = onHome,
-                modifier = Modifier.fillMaxWidth().height(58.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BlockColors.button, contentColor = BlockColors.buttonText),
-            ) { Text("Retour à l'accueil", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, fontFamily = Manrope) }
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    if (left > 0) "${app.label} reste verrouillé jusqu'à la fin du compte à rebours."
+                    else "Pause terminée. Tu peux reprendre, ou faire autre chose.",
+                    color = BlockColors.ink.copy(alpha = .8f), textAlign = TextAlign.Center, fontSize = 14.sp, fontFamily = Manrope,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (miniGameText != null && left > 0) {
+                    Text(
+                        miniGameText, color = BlockColors.ink, textAlign = TextAlign.Center, fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold, fontFamily = Manrope, modifier = Modifier.fillMaxWidth().testTag("minigame-offer"),
+                    )
+                    OutlinedButton(
+                        onClick = onMiniGame,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("minigame-button"),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(2.dp, BlockColors.ring),
+                    ) { Text("Mini-jeu", color = BlockColors.ink, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, fontFamily = Manrope) }
+                }
+                Button(
+                    onClick = onHome,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BlockColors.button, contentColor = BlockColors.buttonText),
+                ) { Text("Retour à l'accueil", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, fontFamily = Manrope) }
+            }
         }
     }
 }

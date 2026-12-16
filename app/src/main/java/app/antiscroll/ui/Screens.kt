@@ -35,6 +35,7 @@ import app.antiscroll.core.TrackerState
 import app.antiscroll.core.formatMinutes
 import app.antiscroll.core.formatShortDuration
 import app.antiscroll.data.Settings
+import app.antiscroll.core.formatGain
 import app.antiscroll.core.puzzle.Difficulty
 
 /* ---------- Accueil ---------- */
@@ -58,8 +59,8 @@ fun HomeScreen(
         if (settings.hardcore) {
             SmallText("Mode hardcore : ${today.blocksToday} fermeture${if (today.blocksToday > 1) "s" else ""} aujourd'hui")
         } else if (cap > 0) {
-            ProgressBar(today.todayMs.toFloat() / (cap * Limits.MINUTE), Modifier.padding(top = 6.dp))
-            SmallText("Plafond du jour : $cap min")
+            ProgressBar(today.todayMs.toFloat() / (cap * Limits.MINUTE + today.dailyBonusMs), Modifier.padding(top = 6.dp))
+            SmallText(dailyCapText(cap, today.dailyBonusMs))
         } else {
             ProgressBar(today.sessionMs.toFloat() / (settings.sessionMinutes * Limits.MINUTE), Modifier.padding(top = 6.dp))
             SmallText("Session en cours : ${formatMinutes(today.sessionMs)} sur ${settings.sessionMinutes} min")
@@ -182,6 +183,13 @@ fun difficultyText(d: Difficulty): String = when (d) {
     Difficulty.EXTREME -> "5 casse-têtes très durs en 45 s."
 }
 
+/** Mode classique : ce que rapportent les mini-jeux, sous le choix du niveau. */
+const val MINI_GAME_TEXT = "Pendant une pause : 10 % d'attente en moins. Au plafond du jour : 5 % du plafond en plus."
+
+/** « Plafond du jour : 60 min », plus le temps gagné aux mini-jeux s'il y en a. */
+fun dailyCapText(capMinutes: Int, bonusMs: Long): String =
+    "Plafond du jour : $capMinutes min" + if (bonusMs > 0) " (+${formatGain(bonusMs)} gagnées)" else ""
+
 @Composable
 fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
     val p = LocalPalette.current
@@ -241,6 +249,20 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Alerte à 80 %", color = p.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
             AccentSwitch(settings.warnEnabled, { c -> onChange { it.copy(warnEnabled = c) } }, tag = "warn-toggle", enabled = timed)
+        }
+    }
+    // Mode classique : niveau des mini-jeux de l'écran de blocage (en hardcore, il se règle sous « Mode jeu »).
+    if (timed) {
+        AsCard {
+            Text("Mini-jeux", color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            SmallText(MINI_GAME_TEXT, size = 12.sp)
+            LabelValueRow("Niveau", settings.puzzleDifficulty.label)
+            ChipRow {
+                Difficulty.entries.forEach { d ->
+                    Chip(d.label, settings.puzzleDifficulty == d) { onChange { it.copy(puzzleDifficulty = d) } }
+                }
+            }
+            SmallText(difficultyText(settings.puzzleDifficulty), size = 12.sp)
         }
     }
 }

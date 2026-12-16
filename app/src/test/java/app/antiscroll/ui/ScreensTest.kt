@@ -20,6 +20,7 @@ import app.antiscroll.core.Detection
 import app.antiscroll.core.Limits.Companion.MINUTE
 import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.TrackerState
+import app.antiscroll.core.puzzle.Difficulty
 import app.antiscroll.data.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -154,6 +155,43 @@ class ScreensTest {
         rule.onNodeWithText("Instagram reste verrouillé jusqu'à la fin du compte à rebours.").assertIsDisplayed()
         rule.onNodeWithText("Retour à l'accueil").performClick()
         assertEquals(true, home)
+    }
+
+    @Test fun `block screen offers the mini game in classic mode`() {
+        var played = false
+        val now = 1_000_000L
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                BlockScreen(
+                    now + 4 * MINUTE, BlockReason.SESSION_LIMIT, MonitoredApp.YOUTUBE, 20 * MINUTE, {}, clock = { now },
+                    totalMs = 5 * MINUTE, miniGameText = "Réussis le mini-jeu : 10 % d'attente en moins.",
+                    onMiniGame = { played = true }, notice = "Bravo : 30 s d'attente en moins.",
+                )
+            }
+        }
+        rule.onNodeWithText("Réussis le mini-jeu : 10 % d'attente en moins.").assertIsDisplayed()
+        rule.onNodeWithText("Bravo : 30 s d'attente en moins.").assertIsDisplayed()
+        rule.onNodeWithText("Mini-jeu").performClick()
+        assertEquals(true, played)
+    }
+
+    @Test fun `no mini game button without an offer or after the pause`() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                BlockScreen(0, BlockReason.COOLDOWN, MonitoredApp.YOUTUBE, 0, {}, clock = { 10 }, miniGameText = "offre")
+            }
+        }
+        rule.onAllNodesWithText("Mini-jeu").assertCountEquals(0)
+    }
+
+    @Test fun `classic limits show the mini game level`() {
+        var settings = Settings()
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.onNodeWithText(MINI_GAME_TEXT).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Difficile").performScrollTo().performClick()
+        assertEquals(Difficulty.HARD, settings.puzzleDifficulty)
     }
 
     @Test fun `block screen after countdown`() {

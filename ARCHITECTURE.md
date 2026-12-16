@@ -58,7 +58,7 @@ lui-même n'a pas de tests automatisés : gardez-le aussi mince que possible.
 | `service/AntiscrollService.kt` | colle Android ↔ `core/` |
 | `service/ScreenReader.kt` | parcours de l'arbre d'accessibilité → `ScreenSnapshot` |
 | `service/OverlayWindow.kt` | fenêtre Compose plein écran `TYPE_ACCESSIBILITY_OVERLAY`, partagée par les deux écrans suivants |
-| `service/BlockOverlay.kt` | affiche `BlockScreen` (mode classique) |
+| `service/BlockOverlay.kt` | affiche `BlockScreen` (mode classique) et, depuis son bouton « Mini-jeu », les casse-têtes |
 | `service/PuzzleOverlay.kt`, `ui/PuzzleScreen.kt` | mode jeu : écran des casse-têtes |
 | `data/SettingsRepository.kt` | `Settings` (ce que l'utilisateur règle) et leur conversion en `Limits` |
 | `data/GithubUpdates.kt` | requête à l'API GitHub, téléchargement, installation via `PackageInstaller` |
@@ -124,6 +124,16 @@ alerte à 80 %.
   Afficher le blocage directement, ou faire HOME seul, laisse YouTube passer la vidéo en
   incrustation (popup) par-dessus l'écran d'accueil.
 - Pendant la pause, toute réouverture du flux réaffiche l'écran de blocage.
+- **Mini-jeux** : l'écran de blocage a un bouton « Mini-jeu » qui ouvre `PuzzleGameScreen` dans la
+  même fenêtre (mêmes 5 casse-têtes et même niveau `Difficulty` que le mode jeu hardcore, réglé
+  dans Limites). « Retour à la pause » ou la touche retour revient au blocage. Série réussie :
+  `SessionTracker.onMiniGameWon`, selon la cause du blocage (`TrackerState.blockCause`, gardée
+  pendant toute la pause même quand l'écran affiche « Toujours en pause ») :
+  - limite de session : la pause restante est réduite de 10 % (`PAUSE_CUT_RATIO`) ;
+  - plafond quotidien : 5 % du plafond (`DAY_BONUS_RATIO`) s'ajoutent à `dailyBonusMs` et le
+    blocage est levé (on est déjà sur l'accueil du téléphone).
+  On peut rejouer tant que la pause dure. Le bonus est sauvegardé avec la journée (4ᵉ champ de
+  `DayStats`) et repart de zéro le lendemain.
 
 ## Mode hardcore
 
@@ -170,7 +180,8 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
 - Le service ne lit **jamais le texte affiché**, seulement les noms de paquets et identifiants
   techniques de vues. Gardez cette promesse : elle est affichée dans l'appli et sur le site.
 - Réglages : DataStore `settings`. Statistiques : DataStore `stats`, une chaîne par jour
-  (`"20435|YOUTUBE=1260000,INSTAGRAM=1020000|3"`), 30 jours gardés. Sauvegarde toutes les 30 s
+  (`"20435|YOUTUBE=1260000,INSTAGRAM=1020000|3"`, plus `"|180000"` si du temps a été gagné aux
+  mini-jeux), 30 jours gardés. Sauvegarde toutes les 30 s
   si quelque chose a changé, et à chaque blocage.
 - `allowBackup="false"` : rien ne part dans les sauvegardes Google.
 - Réseau : uniquement `api.github.com/repos/TartexFumex/antiscroll/releases/latest` à l'ouverture

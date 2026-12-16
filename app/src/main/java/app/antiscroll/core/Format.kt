@@ -25,3 +25,13 @@ fun warningText(remainingMs: Long, app: MonitoredApp): String {
 /** Titre de l'écran de blocage : « 20 min de Reels aujourd'hui. » */
 fun blockSubtitle(todayMs: Long, app: MonitoredApp): String =
     "${formatMinutes(todayMs)} de ${app.feedLabel} aujourd'hui."
+
+/** Temps gagné aux mini-jeux : « 30 s », « 3 min », « 1 min 30 ». */
+fun formatGain(ms: Long): String = formatShortDuration(((ms.coerceAtLeast(0) + 500) / 1000).toInt())
+
+/** Ce que rapporte le mini-jeu, affiché au-dessus du bouton de l'écran de blocage. */
+fun miniGameOfferText(cause: BlockReason, dailyCapMs: Long?): String = when (cause) {
+    BlockReason.DAILY_CAP ->
+        "Réussis le mini-jeu : ${formatGain(((dailyCapMs ?: 0L) * SessionTracker.DAY_BONUS_RATIO).toLong())} de plus aujourd'hui."
+    else -> "Réussis le mini-jeu : ${(SessionTracker.PAUSE_CUT_RATIO * 100).toInt()} % d'attente en moins."
+}

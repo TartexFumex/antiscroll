@@ -4,8 +4,15 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.antiscroll.core.BlockReason
+import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.puzzle.Anagram
 import app.antiscroll.core.puzzle.Difficulty
 import app.antiscroll.core.puzzle.NumberOrder
@@ -86,6 +93,43 @@ class SmallScreenTextTest {
     @Test fun `ten letter word and its buttons fit`() {
         play(Difficulty.EXTREME, Anagram("ORDINATEUR", "RUETANIDRO".toList()))
         assertOnOneLine("Effacer", "Valider", "T", "N")
+    }
+
+    @Test fun `block screen with mini game fits and scrolls`() {
+        var played = false
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            BlockScreen(
+                5 * 60_000L, BlockReason.DAILY_CAP, MonitoredApp.INSTAGRAM, 60 * 60_000L, {}, clock = { 0L },
+                miniGameText = "Réussis le mini-jeu : 3 min de plus aujourd'hui.", onMiniGame = { played = true },
+                notice = "Bravo : 30 s d'attente en moins.",
+            )
+        }
+        assertOnOneLine("Mini-jeu", "Retour à l'accueil", "5:00")
+        // L'écran défile : après un glissement vers le haut, les deux boutons sont entiers à l'écran.
+        // (Horloge figée à cause du compte à rebours : on fait avancer les images à la main.)
+        rule.onRoot().performTouchInput { swipeUp() }
+        rule.mainClock.advanceTimeBy(2_000)
+        val screen = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        listOf("Mini-jeu", "Retour à l'accueil").forEach {
+            val b = rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot
+            assertTrue("« $it » coupé : $b dans $screen", b.top >= screen.top && b.bottom <= screen.bottom + 1)
+        }
+        rule.onNodeWithText("Mini-jeu").performClick()
+        assertTrue(played)
+    }
+
+    @Test fun `mini game back button fits`() {
+        rule.setContent {
+            PuzzleGameScreen({}, {}, PuzzleRules(Difficulty.EXTREME) { listOf(NumberOrder((1..20).toList())) }, { 0L }, homeLabel = "Retour à la pause", header = "Mini-jeu")
+        }
+        assertOnOneLine("Retour à la pause", "Mini-jeu")
+    }
+
+    @Test fun `classic mini game level chips fit`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
+        rule.onNodeWithText("Extrême").performScrollTo()
+        assertOnOneLine("Facile", "Difficile", "Extrême")
     }
 
     @Test fun `hardcore settings chips fit`() {
