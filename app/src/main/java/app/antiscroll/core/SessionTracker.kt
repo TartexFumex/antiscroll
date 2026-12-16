@@ -18,6 +18,14 @@ sealed interface Action {
 
 enum class BlockReason { SESSION_LIMIT, DAILY_CAP, COOLDOWN }
 
+/** Mode classique : ce que rapporte une série de mini-jeux réussie pendant un blocage. */
+sealed interface MiniGameReward {
+    /** Limite de scroll : la pause finit maintenant à [untilMs] ([savedMs] de moins). */
+    data class PauseShortened(val untilMs: Long, val savedMs: Long) : MiniGameReward
+    /** Plafond du jour : [addedMs] de plus pour aujourd'hui, le blocage est levé. */
+    data class DayExtended(val addedMs: Long) : MiniGameReward
+}
+
 data class TrackerState(
     val sessionMs: Long = 0,
     val todayMs: Long = 0,
@@ -25,10 +33,14 @@ data class TrackerState(
     val blocksToday: Int = 0,
     val blockedUntilMs: Long? = null,
     val inFeed: Boolean = false,
+    /** Ce qui a déclenché le blocage en cours ([BlockReason.SESSION_LIMIT] ou [BlockReason.DAILY_CAP]). */
+    val blockCause: BlockReason? = null,
+    /** Temps gagné aujourd'hui aux mini-jeux, ajouté au plafond quotidien. */
+    val dailyBonusMs: Long = 0,
     /** Jour (epochDay) auquel se rapportent les compteurs « today ». */
     val day: Long? = null,
 ) {
-    fun toDayStats(): DayStats? = day?.let { DayStats(it, todayByApp, blocksToday) }
+    fun toDayStats(): DayStats? = day?.let { DayStats(it, todayByApp, blocksToday, dailyBonusMs) }
 }
 
 /**
@@ -61,6 +73,7 @@ class SessionTracker(
             todayMs = stats.totalMs,
             todayByApp = stats.byApp,
             blocksToday = stats.blocks,
+            dailyBonusMs = stats.bonusMs,
             day = stats.epochDay,
         )
     }
@@ -75,7 +88,7 @@ class SessionTracker(
                 leaveFeed(nowMs)
                 return detection.app?.let { Action.Block(until, BlockReason.COOLDOWN, it) } ?: Action.None
             }
-            state = state.copy(blockedUntilMs = null)
+            state = state.copy(blockedUntilMs = null, blockCause = null)
         }
 
         if (detection !is Detection.ShortFeed) {
@@ -99,7 +112,7 @@ class SessionTracker(
         lastTickMs = nowMs
         lastFeedSeenMs = nowMs
 
-        val cap = limits.dailyCapMs
+        val cap = limits.dailyCapMs?.let { it + state.dailyBonusMs }
         val reason = when {
             cap != null && state.todayMs >= cap -> BlockReason.DAILY_CAP
             state.sessionMs >= limits.sessionMaxMs -> BlockReason.SESSION_LIMIT
@@ -107,7 +120,7 @@ class SessionTracker(
         }
         if (reason != null) {
             val until = nowMs + limits.cooldownMs
-            state = state.copy(blockedUntilMs = until, blocksToday = state.blocksToday + 1)
+            state = state.copy(blockedUntilMs = until, blockCause = reason, blocksToday = state.blocksToday + 1)
             resetSession()
             leaveFeed(nowMs)
             return Action.Block(until, reason, detection.app)
@@ -122,7 +135,7 @@ class SessionTracker(
 
     /** Pas de compte à rebours ni de temps compté : chaque ouverture du flux est refermée. */
     private fun hardcore(nowMs: Long, detection: Detection): Action {
-        if (state.blockedUntilMs != null) state = state.copy(blockedUntilMs = null)
+        if (state.blockedUntilMs != null) state = state.copy(blockedUntilMs = null, blockCause = null)
         // Une vidéo envoyée en message se regarde ; c'est le swipe suivant qui ferme.
         if (detection !is Detection.ShortFeed || detection.shared) {
             leaveFeed(nowMs)
@@ -136,6 +149,41 @@ class SessionTracker(
         lastTickMs = null
         lastFeedSeenMs = nowMs
         return Action.Eject(detection.app, entered)
+    }
+
+    /**
+     * Mode classique : la récompense qu'offrirait une série de mini-jeux réussie maintenant,
+     * ou null s'il n'y a pas de blocage en cours. Sert à afficher le bouton « Mini-jeu ».
+     */
+    fun miniGameCause(nowMs: Long): BlockReason? {
+        val until = state.blockedUntilMs ?: return null
+        if (limits.hardcore || nowMs >= until) return null
+        return state.blockCause
+    }
+
+    /**
+     * Mode classique : série de mini-jeux réussie pendant un blocage.
+     * - Limite de scroll : la pause restante est réduite de [PAUSE_CUT_RATIO] (10 %).
+     * - Plafond du jour : [DAY_BONUS_RATIO] (5 %) du plafond est rendu pour aujourd'hui et le
+     *   blocage est levé.
+     * On peut rejouer tant que le blocage dure. Renvoie null s'il n'y a rien à gagner.
+     */
+    fun onMiniGameWon(nowMs: Long): MiniGameReward? {
+        rollDay(nowMs)
+        val cause = miniGameCause(nowMs) ?: return null
+        val until = state.blockedUntilMs ?: return null
+        return when (cause) {
+            BlockReason.DAILY_CAP -> {
+                val added = ((limits.dailyCapMs ?: 0L) * DAY_BONUS_RATIO).toLong()
+                state = state.copy(dailyBonusMs = state.dailyBonusMs + added, blockedUntilMs = null, blockCause = null)
+                MiniGameReward.DayExtended(added)
+            }
+            else -> {
+                val saved = ((until - nowMs) * PAUSE_CUT_RATIO).toLong()
+                state = state.copy(blockedUntilMs = until - saved)
+                MiniGameReward.PauseShortened(until - saved, saved)
+            }
+        }
     }
 
     /** Mode hardcore : fil d'accueil fermé pour trop de scroll (compté comme une fermeture). */
@@ -160,9 +208,16 @@ class SessionTracker(
     private fun rollDay(nowMs: Long) {
         val d = dayOf(nowMs)
         if (day != null && d != day) {
-            state = state.copy(todayMs = 0, todayByApp = emptyMap(), blocksToday = 0)
+            state = state.copy(todayMs = 0, todayByApp = emptyMap(), blocksToday = 0, dailyBonusMs = 0)
         }
         day = d
         if (state.day != d) state = state.copy(day = d)
+    }
+
+    companion object {
+        /** Part de la pause restante enlevée par une série de mini-jeux réussie. */
+        const val PAUSE_CUT_RATIO = 0.10
+        /** Part du plafond quotidien rendue par une série de mini-jeux réussie. */
+        const val DAY_BONUS_RATIO = 0.05
     }
 }

@@ -3,20 +3,70 @@ package app.antiscroll.service
 import android.accessibilityservice.AccessibilityService
 import app.antiscroll.core.BlockReason
 import app.antiscroll.core.MonitoredApp
+import app.antiscroll.core.puzzle.Difficulty
+import app.antiscroll.core.puzzle.PuzzleRules
 import app.antiscroll.ui.BlockScreen
+import app.antiscroll.ui.PuzzleGameScreen
 
-/** Écran de blocage plein écran affiché par le service d'accessibilité, par-dessus l'appli bloquée. */
-class BlockOverlay(private val service: AccessibilityService) {
+/**
+ * Écran de blocage plein écran affiché par le service d'accessibilité, par-dessus l'appli bloquée.
+ *
+ * Mode classique : le bouton « Mini-jeu » remplace l'écran de blocage par les casse-têtes dans la
+ * même fenêtre. Série réussie : [onMiniGameWon] (le service décide du gain). « Retour à la pause »
+ * ou la touche retour ramène à l'écran de blocage.
+ */
+class BlockOverlay(private val service: AccessibilityService, private val onMiniGameWon: () -> Unit) {
     private val window = OverlayWindow(service)
     private var shownUntil: Long? = null
+    /** Dernier écran de blocage demandé, pour y revenir depuis le mini-jeu. */
+    private var lastBlock: BlockContent? = null
+
+    /** Ce que montre l'écran de blocage. [miniGame] = texte de l'offre, null sans mini-jeu. */
+    data class BlockContent(
+        val untilMs: Long,
+        val reason: BlockReason,
+        val app: MonitoredApp,
+        val todayMs: Long,
+        val totalMs: Long,
+        val miniGame: String?,
+        val difficulty: Difficulty,
+        val notice: String? = null,
+    )
 
     val isShowing get() = window.isShowing
+    /** Écran de blocage affiché (ou sous le mini-jeu), null si rien n'est affiché. */
+    val current: BlockContent? get() = lastBlock
 
-    fun show(untilMs: Long, reason: BlockReason, app: MonitoredApp, todayMs: Long) {
-        if (window.isShowing && shownUntil == untilMs) return
-        shownUntil = untilMs
+    /** Affiche [content] ; sans effet si cette pause est déjà affichée (écran de blocage ou mini-jeu), sauf [force]. */
+    fun show(content: BlockContent, force: Boolean = false) {
+        if (!force && window.isShowing && shownUntil == content.untilMs) return
+        shownUntil = content.untilMs
+        lastBlock = content
         window.show(onBack = ::goHome) {
-            BlockScreen(untilMs = untilMs, reason = reason, app = app, todayMs = todayMs, onHome = ::goHome)
+            BlockScreen(
+                untilMs = content.untilMs,
+                reason = content.reason,
+                app = content.app,
+                todayMs = content.todayMs,
+                onHome = ::goHome,
+                totalMs = content.totalMs,
+                miniGameText = content.miniGame,
+                onMiniGame = { showGame(content) },
+                notice = content.notice,
+            )
+        }
+    }
+
+    private fun showGame(content: BlockContent) {
+        val back = { lastBlock?.let { show(it, force = true) } ?: Unit }
+        window.show(onBack = back) {
+            PuzzleGameScreen(
+                rules = PuzzleRules(content.difficulty),
+                onUnlocked = onMiniGameWon,
+                onHome = back,
+                homeLabel = "Retour à la pause",
+                header = "Mini-jeu",
+            )
         }
     }
 
@@ -28,5 +78,6 @@ class BlockOverlay(private val service: AccessibilityService) {
     fun hide() {
         window.hide()
         shownUntil = null
+        lastBlock = null
     }
 }

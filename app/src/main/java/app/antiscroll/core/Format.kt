@@ -25,3 +25,12 @@ fun warningText(remainingMs: Long, app: MonitoredApp): String {
 /** Titre de l'écran de blocage : « 20 min de Reels aujourd'hui. » */
 fun blockSubtitle(todayMs: Long, app: MonitoredApp): String =
     "${formatMinutes(todayMs)} de ${app.feedLabel} aujourd'hui."
+
+/** Temps gagné aux mini-jeux : « 30 s », « 3 min », « 1 min 30 ». */
+fun formatGain(ms: Long): String = formatShortDuration(((ms.coerceAtLeast(0) + 500) / 1000).toInt())
+
+/** Offre du mini-jeu, affichée au-dessus du bouton de l'écran de blocage (sans chiffres, voulu par Matthieu). */
+const val MINI_GAME_OFFER = "Réussis le mini-jeu pour gagner un peu de temps."
+
+/** Message après une série réussie. */
+const val MINI_GAME_WON = "Bravo, tu as gagné un peu de temps."

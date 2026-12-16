@@ -6,6 +6,7 @@ import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import app.antiscroll.core.Action
+import app.antiscroll.core.BlockReason
 import app.antiscroll.core.DayStats
 import app.antiscroll.core.Detection
 import app.antiscroll.core.DetectionRules
@@ -14,11 +15,14 @@ import app.antiscroll.core.FeedDetector
 import app.antiscroll.core.FeedScrollMeter
 import app.antiscroll.core.GlobalStep
 import app.antiscroll.core.Limits
+import app.antiscroll.core.MiniGameReward
 import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.ScreenSnapshot
 import app.antiscroll.core.SessionTracker
 import app.antiscroll.core.SharedFeedGate
 import app.antiscroll.core.TimedStep
+import app.antiscroll.core.MINI_GAME_OFFER
+import app.antiscroll.core.MINI_GAME_WON
 import app.antiscroll.core.puzzle.PuzzleLock
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
@@ -72,7 +76,7 @@ class AntiscrollService : AccessibilityService() {
     private var lastSaved: DayStats? = null
 
     override fun onServiceConnected() {
-        overlay = BlockOverlay(this)
+        overlay = BlockOverlay(this, onMiniGameWon = ::onMiniGameWon)
         puzzles = PuzzleOverlay(this, onUnlocked = puzzleLock::unlock)
         notifier = Notifier(this)
         stats = StatsRepository(applicationContext)
@@ -208,14 +212,7 @@ class AntiscrollService : AccessibilityService() {
                 }
             }
             is Action.Block -> {
-                val show = {
-                    overlay.show(
-                        untilMs = action.untilMs,
-                        reason = action.reason,
-                        app = action.app,
-                        todayMs = tracker.state.todayByApp[action.app] ?: 0L,
-                    )
-                }
+                val show = { overlay.show(blockContent(action.untilMs, action.reason, action.app)) }
                 if (overlay.isShowing) {
                     show()
                 } else {
@@ -232,6 +229,44 @@ class AntiscrollService : AccessibilityService() {
                 scope.launch { persist() }
             }
         }
+        LiveStatus.set { it.copy(tracker = tracker.state) }
+    }
+
+    /** Écran de blocage de la pause en cours, avec l'offre de mini-jeu du mode classique. */
+    private fun blockContent(untilMs: Long, reason: BlockReason, app: MonitoredApp, notice: String? = null) =
+        BlockOverlay.BlockContent(
+            untilMs = untilMs,
+            reason = reason,
+            app = app,
+            todayMs = tracker.state.todayByApp[app] ?: 0L,
+            totalMs = tracker.limits.cooldownMs,
+            miniGame = tracker.miniGameCause(now())?.let { MINI_GAME_OFFER },
+            difficulty = settings.puzzleDifficulty,
+            notice = notice,
+        )
+
+    /**
+     * Mode classique : série de mini-jeux réussie sur l'écran de blocage.
+     * Pause raccourcie : on revient à l'écran de blocage avec le nouveau compte à rebours.
+     * Plafond rallongé : le blocage est levé, l'écran disparaît (on est déjà sur l'accueil du téléphone).
+     */
+    private fun onMiniGameWon() {
+        val content = overlay.current
+        when (val reward = tracker.onMiniGameWon(now())) {
+            is MiniGameReward.PauseShortened -> {
+                if (content == null) overlay.hide()
+                else overlay.show(
+                    blockContent(reward.untilMs, content.reason, content.app, notice = MINI_GAME_WON),
+                    force = true,
+                )
+            }
+            is MiniGameReward.DayExtended -> {
+                overlay.hide()
+                Toast.makeText(this, MINI_GAME_WON, Toast.LENGTH_LONG).show()
+            }
+            null -> overlay.hide()
+        }
+        scope.launch { persist() }
         LiveStatus.set { it.copy(tracker = tracker.state) }
     }
 
