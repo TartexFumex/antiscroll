@@ -9,6 +9,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.antiscroll.core.puzzle.Anagram
 import app.antiscroll.core.puzzle.Arithmetic
+import app.antiscroll.core.puzzle.Countries
+import app.antiscroll.core.puzzle.FlagMatch
+import app.antiscroll.core.puzzle.MapRound
+import app.antiscroll.core.puzzle.WorldMapQuiz
 import app.antiscroll.core.puzzle.MemoryGrid
 import app.antiscroll.core.puzzle.NumberOrder
 import app.antiscroll.core.puzzle.NumberSequence
@@ -95,5 +99,27 @@ class PuzzleScreenSmallTest {
         listOf("num-1", "num-20").forEach(::assertWhole)
         (1..20).forEach { rule.onNodeWithTag("num-$it").tap() }
         listOf("letter-0", "letter-9", "anagram-ok").forEach(::assertWhole)
+    }
+
+    private fun c(code: String) = Countries.byCode(code)!!
+
+    /** Noms les plus longs, cinq paires (Extrême), grande police : tout tient et se joue. */
+    @Test fun `flags and world map fit with long names`() {
+        val names = listOf("PG", "CF", "TT", "BA", "AE").map(::c)
+        val flags = FlagMatch(names, names.reversed())
+        val quiz = WorldMapQuiz(
+            listOf(
+                MapRound(c("LU"), listOf("PG", "CF", "TT", "BA", "AE", "LU").map(::c)),
+                MapRound(c("BR"), listOf("BR", "AR", "PE", "CO").map(::c)),
+            ),
+        )
+        start(listOf(flags, quiz, all[0]))
+        names.forEach { assertWhole("country-${it.code}"); assertWhole("flag-${it.code}") }
+        names.forEach { rule.onNodeWithTag("country-${it.code}").tap(); rule.onNodeWithTag("flag-${it.code}").tap() }
+        rule.onNodeWithTag("world-map").assertExists()
+        listOf("PG", "CF", "TT", "BA", "AE", "LU").forEach { assertWhole("answer-$it") }
+        rule.onNodeWithTag("answer-LU").tap()
+        rule.onNodeWithTag("answer-BR").tap()
+        rule.onNodeWithTag("arith-question").assertExists()
     }
 }
