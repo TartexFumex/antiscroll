@@ -97,7 +97,8 @@
   .jeu > div > p { margin: 0 0 16px; color: var(--doux); }
   .jeux { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 8px; }
   .niveaux { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 8px; font-size: 15px; color: var(--doux); }
-  .niveaux b { display: inline-block; min-width: 5.5em; color: var(--canard); }
+  .niveaux li { display: grid; grid-template-columns: 5.5em 1fr; gap: 10px; align-items: baseline; }
+  .niveaux b { color: var(--canard); }
   .jeux li { background: var(--canard-clair); color: var(--encre); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 15px; }
   .ecran.casse-tete { background: #0F3D3E; justify-content: flex-start; align-items: stretch; text-align: left; gap: 10px; padding: 22px 16px; }
   .casse-tete .haut { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: #C9D3CF; }
@@ -148,6 +149,9 @@
     nav.liens { gap: 14px; font-size: 14px; }
     .grille, .hardcore, .contrib, .jeu { grid-template-columns: 1fr; }
     .jeu { padding: 24px; }
+    .jeux { gap: 6px; }
+    .jeux li { padding: 5px 12px; font-size: 14px; }
+    .niveaux li { grid-template-columns: 1fr; gap: 2px; }
     .ecran.casse-tete { padding: 16px 12px; gap: 7px; }
     .casse-tete .haut { font-size: 9px; }
     .casse-tete .chrono { font-size: 12px; }
@@ -337,11 +341,13 @@
             <li>Mémoire de cases</li>
             <li>Nombres dans l'ordre</li>
             <li>Mot mélangé</li>
+            <li>Pays et drapeaux</li>
+            <li>Planisphère</li>
           </ul>
           <ul class="niveaux">
             <li><b>Facile</b> 3 casse-têtes en 1 min.</li>
-            <li><b>Difficile</b> 4 casse-têtes en 1 min : calculs à 3 chiffres, suites à taper, mémoire 4×4, nombres de 1 à 20, mots de 8 lettres.</li>
-            <li><b>Extrême</b> 5 casse-têtes en 45 s : deux opérations, mémoire 5×5 express, 1-A-2-B…, mots de 9 à 10 lettres.</li>
+            <li><b>Difficile</b> 4 casse-têtes plus durs en 1 min.</li>
+            <li><b>Extrême</b> 5 casse-têtes très durs en 45 s.</li>
           </ul>
           <p class="petit">Une erreur ou le temps écoulé, et c'est une nouvelle série. À activer sous le mode hardcore, dans l'onglet Limites.</p>
         </div>

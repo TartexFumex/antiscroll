@@ -24,7 +24,7 @@ class PuzzleFactoryTest {
         assertEquals(PuzzleKind.entries.toSet(), series.flatten().map { it.kind }.toSet())
         assertTrue("les séries doivent varier", series.map { s -> s.map { it.kind } }.toSet().size > 20)
         // Toutes les positions accueillent tous les types.
-        (0 until 3).forEach { i -> assertEquals(5, series.map { it[i].kind }.toSet().size) }
+        (0 until 3).forEach { i -> assertEquals(PuzzleKind.entries.size, series.map { it[i].kind }.toSet().size) }
     }
 
     @Test fun `arithmetic answers are right and stay small and positive`() {
