@@ -37,6 +37,19 @@ import app.antiscroll.core.formatShortDuration
 import app.antiscroll.data.Settings
 import app.antiscroll.core.formatGain
 import app.antiscroll.core.puzzle.Difficulty
+import app.antiscroll.core.puzzle.PuzzleKind
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 
 /* ---------- Accueil ---------- */
 
@@ -190,10 +203,72 @@ const val MINI_GAME_TEXT = "Pendant une pause ou au plafond du jour, réussis un
 fun dailyCapText(capMinutes: Int, bonusMs: Long): String =
     "Plafond du jour : $capMinutes min" + if (bonusMs > 0) " (+${formatGain(bonusMs)} gagnées)" else ""
 
+/** Nombre de mini-jeux cochés : « Tous » ou « 4 sur 7 ». */
+fun puzzleKindsText(kinds: Set<PuzzleKind>): String =
+    if (kinds.size >= PuzzleKind.ALL.size) "Tous" else "${kinds.size} sur ${PuzzleKind.ALL.size}"
+
+/** Coche ou décoche un mini-jeu ; le dernier coché reste coché (une série a besoin d'au moins un jeu). */
+fun Settings.withPuzzleKind(kind: PuzzleKind, on: Boolean): Settings {
+    val kinds = if (on) puzzleKinds + kind else puzzleKinds - kind
+    return if (kinds.isEmpty()) this else copy(puzzleKinds = kinds)
+}
+
+/** Ligne « Jeux  Tous › » qui ouvre le choix des mini-jeux. */
+@Composable
+private fun PuzzleKindsRow(settings: Settings, showOnEntry: Boolean, onOpen: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.bringIntoViewOnEntry(showOnEntry).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpen).testTag("games-row").padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Jeux", color = p.ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Text(puzzleKindsText(settings.puzzleKinds), color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+        Text("  ›", color = p.muted, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+    }
+}
+
+/** Sous-menu des Limites : les mini-jeux présents dans les séries (mode jeu et mini-jeux de pause). */
+@Composable
+fun PuzzleKindsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
+    val p = LocalPalette.current
+    BackHandler(onBack = onBack)
+    Text(
+        "‹ Limites", color = p.accent, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+        // L'écran des Limites était peut-être défilé : on remonte pour voir le retour et le titre.
+        modifier = Modifier.bringIntoViewOnEntry().clip(RoundedCornerShape(12.dp)).clickable(onClick = onBack).testTag("games-back").padding(vertical = 6.dp, horizontal = 2.dp),
+    )
+    ScreenTitle("Mini-jeux")
+    AsCard {
+        PuzzleKind.entries.forEach { kind ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(kind.title, color = p.ink, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(end = 10.dp))
+                AccentSwitch(kind in settings.puzzleKinds, { on -> onChange { it.withPuzzleKind(kind, on) } }, tag = "game-${kind.name}")
+            }
+        }
+    }
+}
+
+/** Fait défiler l'écran jusqu'à cet élément quand il apparaît (si [enabled]). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.bringIntoViewOnEntry(enabled: Boolean = true): Modifier {
+    if (!enabled) return this
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { requester.bringIntoView() }
+    return bringIntoViewRequester(requester)
+}
+
 @Composable
 fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
     val p = LocalPalette.current
     val timed = !settings.hardcore
+    var kindsOpen by rememberSaveable { mutableStateOf(false) }
+    // Au retour du sous-menu, on retrouve la ligne « Jeux » à l'écran.
+    var backFromKinds by rememberSaveable { mutableStateOf(false) }
+    if (kindsOpen) {
+        PuzzleKindsScreen(settings, onChange) { kindsOpen = false; backFromKinds = true }
+        return
+    }
     ScreenTitle("Limites")
     AsCard(color = if (settings.hardcore) p.accentSoft else p.card) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -222,6 +297,7 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
                     }
                 }
                 SmallText(difficultyText(settings.puzzleDifficulty), size = 12.sp)
+                PuzzleKindsRow(settings, backFromKinds) { kindsOpen = true }
             }
         }
     }
@@ -263,6 +339,7 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
                 }
             }
             SmallText(difficultyText(settings.puzzleDifficulty), size = 12.sp)
+            PuzzleKindsRow(settings, backFromKinds) { kindsOpen = true }
         }
     }
 }

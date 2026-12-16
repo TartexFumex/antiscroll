@@ -149,7 +149,7 @@ class AntiscrollService : AccessibilityService() {
         val app = MonitoredApp.fromPackage(pkg)?.takeIf { it in settings.enabledApps }
         if (puzzleLock.shouldShowGame(t, app, settings.puzzleGame, settings.hardcore)) {
             if (overlay.isShowing) overlay.hide()
-            puzzles.show(settings.puzzleDifficulty)
+            puzzles.show(settings.puzzleDifficulty, settings.puzzleKinds)
             current = Detection.Ignored
             LiveStatus.set { it.copy(detection = current) }
             return true
@@ -242,6 +242,7 @@ class AntiscrollService : AccessibilityService() {
             totalMs = tracker.limits.cooldownMs,
             miniGame = tracker.miniGameCause(now())?.let { MINI_GAME_OFFER },
             difficulty = settings.puzzleDifficulty,
+            kinds = settings.puzzleKinds,
             notice = notice,
         )
 

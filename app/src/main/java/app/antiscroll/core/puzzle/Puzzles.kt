@@ -11,6 +11,11 @@ enum class PuzzleKind(val title: String) {
     ANAGRAM("Mot mélangé"),
     FLAGS("Pays et drapeaux"),
     WORLD_MAP("Planisphère"),
+    ;
+
+    companion object {
+        val ALL: Set<PuzzleKind> = entries.toSet()
+    }
 }
 
 /** Un casse-tête tiré au hasard. Pur Kotlin : la génération et la vérification sont testées sans téléphone. */
@@ -128,9 +133,21 @@ class PuzzleFactory(
         PuzzleKind.WORLD_MAP -> worldMap()
     }
 
-    /** Une série : casse-têtes de types tous différents, dans un ordre aléatoire. */
-    fun series(count: Int = difficulty.seriesSize): List<Puzzle> =
-        PuzzleKind.entries.shuffled(random).take(count).map(::create)
+    /**
+     * Une série tirée parmi [kinds] (les jeux cochés dans les réglages), dans un ordre aléatoire.
+     * Types tous différents tant qu'il y a assez de jeux cochés ; sinon les jeux reviennent,
+     * sans jamais le même deux fois de suite (sauf s'il n'y en a qu'un).
+     */
+    fun series(count: Int = difficulty.seriesSize, kinds: Set<PuzzleKind> = PuzzleKind.ALL): List<Puzzle> {
+        val pool = kinds.ifEmpty { PuzzleKind.ALL }.toList()
+        val order = mutableListOf<PuzzleKind>()
+        while (order.size < count) {
+            val round = pool.shuffled(random).toMutableList()
+            if (round.size > 1 && round.first() == order.lastOrNull()) round.add(round.removeAt(0))
+            order += round
+        }
+        return order.take(count).map(::create)
+    }
 
     fun arithmetic(): Arithmetic = when (difficulty) {
         Difficulty.EASY -> when (Arithmetic.Op.entries.random(random)) {

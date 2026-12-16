@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import app.antiscroll.core.BlockReason
 import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.puzzle.Difficulty
+import app.antiscroll.core.puzzle.PuzzleKind
 import app.antiscroll.core.puzzle.PuzzleRules
 import app.antiscroll.ui.BlockScreen
 import app.antiscroll.ui.PuzzleGameScreen
@@ -30,6 +31,7 @@ class BlockOverlay(private val service: AccessibilityService, private val onMini
         val totalMs: Long,
         val miniGame: String?,
         val difficulty: Difficulty,
+        val kinds: Set<PuzzleKind> = PuzzleKind.ALL,
         val notice: String? = null,
     )
 
@@ -61,7 +63,7 @@ class BlockOverlay(private val service: AccessibilityService, private val onMini
         val back = { lastBlock?.let { show(it, force = true) } ?: Unit }
         window.show(onBack = back) {
             PuzzleGameScreen(
-                rules = PuzzleRules(content.difficulty),
+                rules = PuzzleRules(content.difficulty, content.kinds),
                 onUnlocked = onMiniGameWon,
                 onHome = back,
                 homeLabel = "Retour à la pause",
