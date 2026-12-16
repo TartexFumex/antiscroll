@@ -105,4 +105,47 @@ class SharedFeedGateTest {
         g.apply(dmScreen, Detection.OtherScreen(MonitoredApp.INSTAGRAM), 5 * MINUTE)
         assertEquals(sharedReel, g.apply(reelsScreen, reels, 5 * MINUTE))
     }
+
+    /* ---------- Ajouts : reels reçus en DM ---------- */
+
+    private val tabsHome = ScreenSnapshot(ig, setOf("$ig:id/tab_bar", "$ig:id/feed_tab"))
+    private val unknownThread = ScreenSnapshot(ig, setOf("$ig:id/unknown_thread"))
+    private val other = Detection.OtherScreen(MonitoredApp.INSTAGRAM)
+
+    @Test fun `scroll events without movement keep the shared reel`() {
+        val g = openedFromDm()
+        // La vidéo se lit : Instagram envoie des défilements sans distance, sur le même reel.
+        assertFalse(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 2_000, offset = 0))
+        assertFalse(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 9_000, offset = 0))
+        assertFalse(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 20_000, offset = 0))
+        assertEquals(sharedReel, g.apply(reelsScreen, reels, 25_000))
+    }
+
+    @Test fun `sliding the reel away ends it`() {
+        val g = openedFromDm()
+        g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 2_000, offset = 0)
+        assertTrue(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 9_000, offset = -900))
+    }
+
+    @Test fun `reel opened from an unrecognised screen without tabs is shared once the tab bar was seen`() {
+        val g = SharedFeedGate()
+        g.apply(tabsHome, other, 0)
+        g.apply(unknownThread, other, 1_000)
+        assertEquals(sharedReel, g.apply(reelsScreen, reels, 2_000))
+    }
+
+    @Test fun `without ever seeing the tab bar a screen without tabs proves nothing`() {
+        val g = SharedFeedGate()
+        g.apply(unknownThread, other, 0)
+        assertEquals(reels, g.apply(reelsScreen, reels, 1_000))
+    }
+
+    @Test fun `reels tab and reels from the feed stay blocked`() {
+        val g = SharedFeedGate()
+        // Depuis l'accueil (barre visible), même si l'onglet Reels cache la barre.
+        g.apply(tabsHome, other, 0)
+        assertEquals(reels, g.apply(reelsScreen, reels, 1_000))
+        g.apply(tabsHome, other, 2_000)
+        assertEquals(reels, g.apply(ScreenSnapshot(ig, reelsScreen.viewIds + "$ig:id/tab_bar"), reels, 3_000))
+    }
 }

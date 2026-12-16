@@ -94,6 +94,7 @@ documentés et peuvent changer à chaque mise à jour de ces applis.** Ils sont 
 | `feedViewIds` YouTube (`reel_recycler`, `reel_player_page_container`, `reel_watch_player`) | reconnaître les Shorts | en place depuis la v0.1.0, avec l'heuristique de secours en appui |
 | `feedViewIds` Instagram (`clips_viewer_*`, `clips_video_container`) | reconnaître les Reels | idem |
 | `MESSAGE_VIEW_IDS` (`direct_thread_view`, `message_list`, …) | reconnaître une conversation Instagram | **devinés, non confirmés** |
+| `TAB_BAR_VIEW_IDS` Instagram (`tab_bar`, `feed_tab`, `clips_tab`, …) | savoir si l'écran précédent avait la barre d'onglets | **devinés ; ignorés tant qu'aucun n'a été vu** |
 | `NOT_FEED_VIEW_IDS` liste des conversations Instagram (`inbox_refreshable_thread_list_recyclerview`) | ne pas compter son défilement comme du fil | **deviné, non confirmé** |
 | `NOT_FEED_VIEW_IDS` stories Instagram (`reel_viewer_*`) | ne pas compter les stories comme du scroll de fil | **devinés, non confirmés** |
 | `NOT_FEED_VIEW_IDS` YouTube (`watch_player`, `player_view`) | ne pas compter la page d'une vidéo regardée | **non confirmés** |
@@ -134,7 +135,12 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
 - **Vidéo envoyée en message** (`SharedFeedGate`) : un flux ouvert juste après une messagerie
   (WhatsApp, Messenger…) ou une conversation Instagram est marqué `shared` et n'est pas fermé.
   La marque tombe au premier défilement vers une autre vidéo, ou après 3 min. Instagram ne donne
-  souvent pas la distance de défilement (`scrollDeltaY = 0`), d'où l'usage de `fromIndex`.
+  souvent pas la distance de défilement (`scrollDeltaY = 0`) et envoie des défilements pendant la
+  lecture : seul un changement de `fromIndex`, un glissement d'¼ d'écran du premier élément ou un
+  grand `scrollDeltaY` termine la vidéo envoyée (sans aucune de ces infos, tout défilement la termine).
+  Filet de secours : un reel ouvert depuis un écran Instagram sans barre d'onglets est aussi
+  `shared`, seulement après avoir vu cette barre une fois (identifiants confirmés). L'onglet Reels
+  et un reel ouvert depuis le fil viennent d'un écran avec la barre : ils restent fermés.
 - **Fil d'accueil** (fil Instagram, accueil YouTube) : `FeedScrollMeter` mesure le temps passé à
   parcourir le fil. Le temps entre deux défilements compte s'il fait moins de 20 s (on lit les
   posts en faisant défiler) ; un défilement isolé compte pour 1 s. Au-delà du budget (1, 2 ou

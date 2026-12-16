@@ -19,6 +19,11 @@ data class DetectionRules(
     val messageViewIds: Set<String> = MESSAGE_VIEW_IDS,
     /** Écrans où défiler n'est pas du scroll de fil : stories, vidéo YouTube regardée. */
     val notFeedViewIds: Set<String> = NOT_FEED_VIEW_IDS,
+    /**
+     * Barre d'onglets du bas : un reel ouvert depuis un écran qui ne l'a pas (une conversation)
+     * est une vidéo envoyée. Identifiants devinés, utilisés seulement une fois vus à l'écran.
+     */
+    val tabBarViewIds: Map<MonitoredApp, Set<String>> = TAB_BAR_VIEW_IDS,
 ) {
     /** Faut-il compter un défilement sur cet écran comme du scroll de fil ? */
     fun isScrollableFeedScreen(viewIds: Set<String>): Boolean =
@@ -43,6 +48,15 @@ data class DetectionRules(
             // Vidéo YouTube en cours (commentaires, description).
             "com.google.android.youtube:id/watch_player",
             "com.google.android.youtube:id/player_view",
+        )
+        val TAB_BAR_VIEW_IDS = mapOf(
+            MonitoredApp.INSTAGRAM to setOf(
+                "com.instagram.android:id/tab_bar",
+                "com.instagram.android:id/feed_tab",
+                "com.instagram.android:id/clips_tab",
+                "com.instagram.android:id/search_tab",
+                "com.instagram.android:id/profile_tab",
+            ),
         )
         val MESSAGE_VIEW_IDS = setOf(
             "com.instagram.android:id/direct_thread_view",
