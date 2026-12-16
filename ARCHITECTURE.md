@@ -174,9 +174,9 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
   Extrême 5 en 45 s.
   Erreur ou temps écoulé : nouvelle série. Réussite : verrou levé, l'appli est utilisable.
 - Jeux de géographie (`Countries`, `WorldMap`, `ui/GeoGames.kt`) : relier 3/4/5 pays à leur
-  drapeau ; trouver 2/3/4 pays d'affilée sur le planisphère (4, 4 puis 6 propositions, voisins
-  comme leurres en Difficile et Extrême, zoom auto sur les petits pays). Pays très connus en
-  Facile, plus rares ensuite. Carte et drapeaux embarqués, sources et licences : `tools/geo/README.md`.
+  drapeau ; trouver 2/3/4 pays d'affilée sur le planisphère (4, 4 puis 6 propositions, zoom
+  auto sur les petits pays). Pays à trouver et propositions tirés parmi les 165 pays, tous
+  équiprobables à tous les niveaux. Carte et drapeaux embarqués, sources et licences : `tools/geo/README.md`.
 - Le verrou vit dans le service (pas sauvegardé) : il saute si Android relance le service.
 
 ## Données et confidentialité

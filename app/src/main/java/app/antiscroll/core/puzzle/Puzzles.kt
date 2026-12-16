@@ -239,8 +239,9 @@ class PuzzleFactory(
         return Anagram(word, letters)
     }
 
+    /** Pays tirés parmi tous ([Countries.ALL]), chacun avec la même chance, quel que soit le niveau. */
     fun flagMatch(): FlagMatch {
-        val picked = Countries.forDifficulty(difficulty).shuffled(random).take(difficulty.flagPairs)
+        val picked = Countries.ALL.shuffled(random).take(difficulty.flagPairs)
         var flags = picked.shuffled(random)
         // Jamais déjà dans l'ordre : il faut chercher chaque drapeau.
         while (flags == picked) flags = picked.shuffled(random)
@@ -248,17 +249,15 @@ class PuzzleFactory(
     }
 
     /**
-     * Facile : propositions tirées au hasard. Difficile et Extrême : les pays voisins,
-     * bien plus faciles à confondre.
+     * Pays à trouver et propositions tirés parmi tous ([Countries.ALL]), chacun avec la même chance.
+     * Le niveau ne change que le nombre de pays d'affilée et de propositions.
      */
     fun worldMap(): WorldMapQuiz {
-        val pool = Countries.forDifficulty(difficulty)
-        val targets = pool.shuffled(random).take(difficulty.mapStreak)
+        val targets = Countries.ALL.shuffled(random).take(difficulty.mapStreak)
         return WorldMapQuiz(
             targets.map { target ->
-                val others = if (difficulty == Difficulty.EASY) pool.filter { it != target }.shuffled(random)
-                else Countries.nearest(target, Countries.ALL)
-                MapRound(target, (others.take(difficulty.mapOptions - 1) + target).shuffled(random))
+                val others = (Countries.ALL - target).shuffled(random).take(difficulty.mapOptions - 1)
+                MapRound(target, (others + target).shuffled(random))
             },
         )
     }
