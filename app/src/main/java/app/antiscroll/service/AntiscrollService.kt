@@ -160,7 +160,7 @@ class AntiscrollService : AccessibilityService() {
         checkFeedScroll(event)
         // Vidéo envoyée en message : défiler vers une autre vidéo la termine.
         if (current is Detection.ShortFeed &&
-            sharedGate.onScroll(event.scrollDeltaYCompat(), event.fromIndex, screenHeight(), now())
+            sharedGate.onScroll(event.scrollDeltaYCompat(), event.fromIndex, screenHeight(), now(), event.firstChildTop())
         ) {
             current = sharedGate.end(current)
             apply(tracker.update(now(), current))
@@ -177,7 +177,7 @@ class AntiscrollService : AccessibilityService() {
         if (!FeedScrollMeter.isFeedScroll(event.scrollDeltaXCompat(), dy, sourceBounds.height(), screenHeight())) return
         val t = now()
         // Haut du premier post visible : bouge quand le fil défile, pas quand une vidéo se lance.
-        val offset = event.source?.getChild(0)?.let { c -> Rect().also(c::getBoundsInScreen).top }
+        val offset = event.firstChildTop()
         if (!feedMeter.onScroll(t, event.fromIndex, dy, event.toIndex, offset)) return
         // Le fil reste fermé tant qu'on insiste ; un seul message et un seul blocage compté par salve.
         val first = t - lastFeedCloseAt > FEED_CLOSE_TOAST_GAP_MS
@@ -257,6 +257,10 @@ class AntiscrollService : AccessibilityService() {
     /** Distance de défilement ; Android ne la donne qu'à partir de la version 9 (API 28), 0 sinon. */
     private fun AccessibilityEvent.scrollDeltaYCompat() = if (Build.VERSION.SDK_INT >= 28) scrollDeltaY else 0
     private fun AccessibilityEvent.scrollDeltaXCompat() = if (Build.VERSION.SDK_INT >= 28) scrollDeltaX else 0
+
+    /** Haut à l'écran du premier élément de la liste qui défile, null si inconnu. */
+    private fun AccessibilityEvent.firstChildTop(): Int? =
+        source?.getChild(0)?.let { c -> Rect().also(c::getBoundsInScreen).top }
 
     override fun onInterrupt() = Unit
 

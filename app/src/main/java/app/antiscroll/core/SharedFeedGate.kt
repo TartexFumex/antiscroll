@@ -3,7 +3,8 @@ package app.antiscroll.core
 /**
  * Laisse regarder une vidéo envoyée en message.
  *
- * Un flux ouvert juste après une conversation (messages Instagram, WhatsApp, Messenger…) est
+ * Un flux ouvert juste après une conversation (messages Instagram, WhatsApp, Messenger…), ou un
+ * reel Instagram ouvert hors de l'onglet Reels (sans la barre d'onglets en bas), est
  * marqué « envoyé ». Il le reste jusqu'au premier défilement dans le flux, ou au plus
  * [maxSharedMs] : à partir de là, c'est de nouveau du scroll et les règles normales s'appliquent.
  */
@@ -18,14 +19,16 @@ class SharedFeedGate(
     private var shared = false
     private var sharedSinceMs = 0L
     private var lastItemIndex = -1
+    private var lastOffset: Int? = null
 
     fun apply(snapshot: ScreenSnapshot, detection: Detection, nowMs: Long): Detection {
         if (detection is Detection.ShortFeed) {
             if (!inFeed) {
                 inFeed = true
-                shared = fromMessages
+                shared = fromMessages || openedOutsideTabs(snapshot, detection.app)
                 sharedSinceMs = nowMs
                 lastItemIndex = -1
+                lastOffset = null
             }
             if (shared && nowMs - sharedSinceMs > maxSharedMs) shared = false
             return detection.copy(shared = shared)
@@ -42,25 +45,36 @@ class SharedFeedGate(
     /**
      * Défilement dans le flux pendant une vidéo envoyée. Renvoie vrai si la vidéo envoyée est finie.
      *
-     * Les applis ne donnent pas toutes la distance parcourue (Instagram envoie souvent 0). On ne
-     * garde la vidéo envoyée que si le défilement est connu et petit (description, commentaires)
-     * et que l'élément affiché n'a pas changé.
+     * Instagram envoie aussi des défilements sans que rien ne bouge (lecture de la vidéo, mise en
+     * page), le plus souvent sans distance. On garde donc la vidéo envoyée tant que l'élément
+     * affiché n'a pas changé et que la vidéo n'a pas glissé d'un quart d'écran. Sans aucune
+     * information (ni position, ni distance), un défilement la termine.
      *
      * @param deltaY distance verticale, 0 si inconnue
      * @param itemIndex premier élément visible de la liste, -1 si inconnu
+     * @param offset haut du premier élément visible à l'écran (px), null si inconnu
      */
-    fun onScroll(deltaY: Int, itemIndex: Int, screenHeight: Int, nowMs: Long): Boolean {
+    fun onScroll(deltaY: Int, itemIndex: Int, screenHeight: Int, nowMs: Long, offset: Int? = null): Boolean {
         if (!shared) return false
-        if (nowMs - sharedSinceMs < openingMs) {
-            if (itemIndex >= 0) lastItemIndex = itemIndex
-            return false
-        }
-        val indexChanged = itemIndex >= 0 && lastItemIndex >= 0 && itemIndex != lastItemIndex
+        val previousIndex = lastItemIndex
+        val previousOffset = lastOffset
         if (itemIndex >= 0) lastItemIndex = itemIndex
-        val small = deltaY != 0 && screenHeight > 0 && kotlin.math.abs(deltaY) < screenHeight / 2
-        if (small && !indexChanged) return false
+        if (offset != null) lastOffset = offset
+        if (nowMs - sharedSinceMs < openingMs) return false
+        val indexChanged = itemIndex >= 0 && previousIndex >= 0 && itemIndex != previousIndex
+        val bigSwipe = screenHeight > 0 && kotlin.math.abs(deltaY) >= screenHeight / 2
+        val slid = offset != null && previousOffset != null && screenHeight > 0 &&
+            kotlin.math.abs(offset - previousOffset) >= screenHeight / 4
+        val known = itemIndex >= 0 || deltaY != 0 || offset != null
+        if (known && !indexChanged && !bigSwipe && !slid) return false
         shared = false
         return true
+    }
+
+    /** Reel Instagram sans barre d'onglets : ouvert depuis un message, un post, un profil… */
+    private fun openedOutsideTabs(snapshot: ScreenSnapshot, app: MonitoredApp): Boolean {
+        val tabs = rules.tabBarViewIds[app] ?: return false
+        return snapshot.viewIds.none { it in tabs }
     }
 
     /** Enlève la marque « envoyé » d'une détection, une fois la vidéo envoyée finie. */
