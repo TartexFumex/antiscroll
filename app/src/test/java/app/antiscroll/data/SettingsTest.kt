@@ -44,4 +44,8 @@ class SettingsTest {
     @Test fun `game level is easy by default`() {
         assertEquals(app.antiscroll.core.puzzle.Difficulty.EASY, Settings().puzzleDifficulty)
     }
+
+    @Test fun `games tab level is easy by default`() {
+        assertEquals(app.antiscroll.core.puzzle.Difficulty.EASY, Settings().freePlayDifficulty)
+    }
 }

@@ -32,6 +32,8 @@ data class Settings(
     val puzzleDifficulty: Difficulty = Difficulty.EASY,
     /** Mini-jeux présents dans les séries (hardcore et classique) ; jamais vide. */
     val puzzleKinds: Set<PuzzleKind> = PuzzleKind.ALL,
+    /** Niveau de l'onglet Jeux (parties libres) ; ne change pas celui des modes. */
+    val freePlayDifficulty: Difficulty = Difficulty.EASY,
 ) {
     fun toLimits() = Limits(
         sessionMaxMs = sessionMinutes * Limits.MINUTE,
@@ -65,6 +67,7 @@ class SettingsRepository(private val context: Context) {
         val puzzleDifficulty = stringPreferencesKey("puzzle_difficulty")
         /** Jeux décochés (plutôt que cochés) : un jeu ajouté dans une future version est actif d'office. */
         val puzzleKindsOff = stringSetPreferencesKey("puzzle_kinds_off")
+        val freePlayDifficulty = stringPreferencesKey("free_play_difficulty")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
@@ -82,6 +85,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.puzzleGame] = s.puzzleGame
             prefs[K.puzzleDifficulty] = s.puzzleDifficulty.name
             prefs[K.puzzleKindsOff] = (PuzzleKind.ALL - s.puzzleKinds.ifEmpty { PuzzleKind.ALL }).map { it.name }.toSet()
+            prefs[K.freePlayDifficulty] = s.freePlayDifficulty.name
         }
     }
 
@@ -100,6 +104,7 @@ class SettingsRepository(private val context: Context) {
             puzzleDifficulty = Difficulty.fromName(this[K.puzzleDifficulty]),
             puzzleKinds = (PuzzleKind.ALL.filterNot { it.name in this[K.puzzleKindsOff].orEmpty() }.toSet())
                 .ifEmpty { PuzzleKind.ALL },
+            freePlayDifficulty = Difficulty.fromName(this[K.freePlayDifficulty]),
         )
     }
 }

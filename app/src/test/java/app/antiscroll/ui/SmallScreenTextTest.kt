@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -127,7 +128,7 @@ class SmallScreenTextTest {
     }
 
     @Test fun `classic mini game level chips fit`() {
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(Settings()) {} } } }
         rule.onNodeWithText("Extrême").performScrollTo()
         assertOnOneLine("Facile", "Difficile", "Extrême")
     }
@@ -135,7 +136,7 @@ class SmallScreenTextTest {
     @Test fun `hardcore settings chips fit`() {
         rule.setContent {
             AntiscrollTheme(dark = true) {
-                AntiscrollApp(2, {}) { LimitsScreen(Settings(hardcore = true, puzzleGame = true, puzzleDifficulty = Difficulty.EXTREME)) {} }
+                AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(Settings(hardcore = true, puzzleGame = true, puzzleDifficulty = Difficulty.EXTREME)) {} }
             }
         }
         Settings.FEED_SCROLL_CHOICES.forEach { rule.onAllNodesWithText(app.antiscroll.core.formatShortDuration(it), useUnmergedTree = true)[0].performScrollTo() }
@@ -147,7 +148,34 @@ class SmallScreenTextTest {
     }
 
     @Test fun `classic settings chips fit`() {
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(Settings()) {} } } }
         assertOnOneLine("2", "15", "30")
+    }
+
+    @Test fun `four tab labels fit`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_GAMES, {}) {} } }
+        assertOnOneLine("Accueil", "Apps", "Jeux", "Limites")
+    }
+
+    @Test fun `games tab fits`() {
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_GAMES, {}) { GamesScreen(Difficulty.EXTREME, {}, {}) } } }
+        assertOnOneLine("Facile", "Difficile", "Série au hasard")
+        // « Extrême » : la puce et la valeur à droite de « Niveau ».
+        assertOnOneLine("Extrême")
+        // Les noms de jeux peuvent passer à la ligne (ligne de liste), mais chaque ligne reste entière.
+        app.antiscroll.core.puzzle.PuzzleKind.entries.forEach {
+            val row = rule.onNodeWithTag("play-${it.name}").performScrollTo().fetchSemanticsNode()
+            assertEquals(row.size.height.toFloat(), row.boundsInRoot.height, 1f)
+        }
+    }
+
+    @Test fun `free play win screen fits`() {
+        rule.setContent {
+            FreePlayScreen(Difficulty.EASY, null, {}, clock = { 0L }, rules = { PuzzleRules { listOf(Anagram("OUI", "IUO".toList())) } })
+        }
+        assertOnOneLine("Retour aux jeux")
+        listOf(2, 1, 0).forEach { rule.onNodeWithTag("letter-$it").performScrollTo().performClick() }
+        rule.onNodeWithTag("anagram-ok").performScrollTo().performClick()
+        assertOnOneLine("Bravo !", "Rejouer", "Retour aux jeux")
     }
 }

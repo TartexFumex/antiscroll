@@ -114,7 +114,8 @@ fun PuzzleGameScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GameText(header, color = GameColors.muted, weight = FontWeight.Bold, size = 14.sp, modifier = Modifier.weight(1f))
-            GameText("Défi ${series.step} / ${series.size}", color = GameColors.muted, weight = FontWeight.Bold, size = 14.sp, modifier = Modifier.testTag("puzzle-step"))
+            // Une partie d'un seul défi (onglet Jeux) n'affiche pas « Défi 1 / 1 ».
+            if (series.size > 1) GameText("Défi ${series.step} / ${series.size}", color = GameColors.muted, weight = FontWeight.Bold, size = 14.sp, modifier = Modifier.testTag("puzzle-step"))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(GameColors.line)) {
