@@ -1,5 +1,8 @@
 package app.antiscroll.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -21,6 +24,7 @@ import app.antiscroll.core.Limits.Companion.MINUTE
 import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.TrackerState
 import app.antiscroll.core.puzzle.Difficulty
+import app.antiscroll.core.puzzle.PuzzleKind
 import app.antiscroll.data.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -192,6 +196,34 @@ class ScreensTest {
         rule.onNodeWithText(MINI_GAME_TEXT).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Difficile").performScrollTo().performClick()
         assertEquals(Difficulty.HARD, settings.puzzleDifficulty)
+    }
+
+    @Test fun `games sub menu lets you untick games but keeps at least one`() {
+        var settings by mutableStateOf(Settings())
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.onNodeWithTag("games-row").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Tous").assertIsDisplayed()
+        rule.onNodeWithTag("games-row").performClick()
+        rule.onNodeWithText("Mini-jeux").assertIsDisplayed()
+        PuzzleKind.entries.forEach { rule.onNodeWithText(it.title).performScrollTo().assertIsDisplayed() }
+        PuzzleKind.entries.drop(1).forEach { rule.onNodeWithTag("game-${it.name}").performScrollTo().assertIsOn().performClick() }
+        assertEquals(setOf(PuzzleKind.ARITHMETIC), settings.puzzleKinds)
+        // Le dernier jeu coché ne se décoche pas.
+        rule.onNodeWithTag("game-ARITHMETIC").performScrollTo().performClick()
+        assertEquals(setOf(PuzzleKind.ARITHMETIC), settings.puzzleKinds)
+        rule.onNodeWithTag("game-ARITHMETIC").assertIsOn()
+        rule.onNodeWithTag("game-FLAGS").performScrollTo().performClick()
+        rule.onNodeWithTag("games-back").performScrollTo().performClick()
+        rule.onNodeWithText("2 sur 7").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `games row sits under the game mode in hardcore`() {
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                AntiscrollApp(2, {}) { LimitsScreen(Settings(hardcore = true, puzzleGame = true, puzzleKinds = setOf(PuzzleKind.MEMORY))) {} }
+            }
+        }
+        rule.onNodeWithText("1 sur 7").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `block screen after countdown`() {

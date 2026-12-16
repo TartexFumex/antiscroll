@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import app.antiscroll.core.Limits
 import app.antiscroll.core.MonitoredApp
 import app.antiscroll.core.puzzle.Difficulty
+import app.antiscroll.core.puzzle.PuzzleKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -29,6 +30,8 @@ data class Settings(
     val puzzleGame: Boolean = false,
     /** Niveau du mode jeu. */
     val puzzleDifficulty: Difficulty = Difficulty.EASY,
+    /** Mini-jeux présents dans les séries (hardcore et classique) ; jamais vide. */
+    val puzzleKinds: Set<PuzzleKind> = PuzzleKind.ALL,
 ) {
     fun toLimits() = Limits(
         sessionMaxMs = sessionMinutes * Limits.MINUTE,
@@ -60,6 +63,8 @@ class SettingsRepository(private val context: Context) {
         val feedScroll = intPreferencesKey("feed_scroll_s")
         val puzzleGame = booleanPreferencesKey("puzzle_game")
         val puzzleDifficulty = stringPreferencesKey("puzzle_difficulty")
+        /** Jeux décochés (plutôt que cochés) : un jeu ajouté dans une future version est actif d'office. */
+        val puzzleKindsOff = stringSetPreferencesKey("puzzle_kinds_off")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
@@ -76,6 +81,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.feedScroll] = s.feedScrollSeconds
             prefs[K.puzzleGame] = s.puzzleGame
             prefs[K.puzzleDifficulty] = s.puzzleDifficulty.name
+            prefs[K.puzzleKindsOff] = (PuzzleKind.ALL - s.puzzleKinds.ifEmpty { PuzzleKind.ALL }).map { it.name }.toSet()
         }
     }
 
@@ -92,6 +98,8 @@ class SettingsRepository(private val context: Context) {
             feedScrollSeconds = this[K.feedScroll] ?: this[K.feedScrollOldMinutes]?.let { it * 60 } ?: d.feedScrollSeconds,
             puzzleGame = this[K.puzzleGame] ?: d.puzzleGame,
             puzzleDifficulty = Difficulty.fromName(this[K.puzzleDifficulty]),
+            puzzleKinds = (PuzzleKind.ALL.filterNot { it.name in this[K.puzzleKindsOff].orEmpty() }.toSet())
+                .ifEmpty { PuzzleKind.ALL },
         )
     }
 }

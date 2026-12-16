@@ -2,6 +2,7 @@ package app.antiscroll.service
 
 import android.accessibilityservice.AccessibilityService
 import app.antiscroll.core.puzzle.Difficulty
+import app.antiscroll.core.puzzle.PuzzleKind
 import app.antiscroll.core.puzzle.PuzzleRules
 import app.antiscroll.ui.PuzzleGameScreen
 
@@ -14,11 +15,11 @@ class PuzzleOverlay(private val service: AccessibilityService, private val onUnl
 
     val isShowing get() = window.isShowing
 
-    fun show(difficulty: Difficulty) {
+    fun show(difficulty: Difficulty, kinds: Set<PuzzleKind>) {
         if (window.isShowing) return
         window.show(onBack = ::goHome) {
             PuzzleGameScreen(
-                rules = PuzzleRules(difficulty),
+                rules = PuzzleRules(difficulty, kinds),
                 onUnlocked = {
                     onUnlocked()
                     hide()

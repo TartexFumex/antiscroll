@@ -27,6 +27,31 @@ class PuzzleFactoryTest {
         (0 until 3).forEach { i -> assertEquals(PuzzleKind.entries.size, series.map { it[i].kind }.toSet().size) }
     }
 
+    @Test fun `a series only draws the chosen games`() {
+        val chosen = setOf(PuzzleKind.ARITHMETIC, PuzzleKind.FLAGS, PuzzleKind.ANAGRAM)
+        seeds.forEach { seed ->
+            val s = PuzzleFactory(Random(seed), Difficulty.EASY).series(kinds = chosen)
+            assertEquals(chosen, s.map { it.kind }.toSet())
+        }
+    }
+
+    @Test fun `with fewer games than the series size games come back but never twice in a row`() {
+        val chosen = setOf(PuzzleKind.MEMORY, PuzzleKind.WORLD_MAP)
+        seeds.forEach { seed ->
+            val kinds = PuzzleFactory(Random(seed), Difficulty.EXTREME).series(kinds = chosen).map { it.kind }
+            assertEquals(5, kinds.size)
+            assertTrue(kinds.all { it in chosen })
+            assertTrue("pas deux fois de suite : $kinds", kinds.zipWithNext().none { (a, b) -> a == b })
+        }
+        val only = PuzzleFactory(Random(1), Difficulty.HARD).series(kinds = setOf(PuzzleKind.ARITHMETIC))
+        assertEquals(List(4) { PuzzleKind.ARITHMETIC }, only.map { it.kind })
+    }
+
+    @Test fun `no chosen game falls back to all games`() {
+        val s = PuzzleFactory(Random(3)).series(kinds = emptySet())
+        assertEquals(3, s.map { it.kind }.toSet().size)
+    }
+
     @Test fun `arithmetic answers are right and stay small and positive`() {
         val ops = mutableSetOf<Arithmetic.Op>()
         seeds.forEach { seed ->
