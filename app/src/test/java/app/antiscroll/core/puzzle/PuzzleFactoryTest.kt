@@ -143,6 +143,23 @@ class PuzzleFactoryTest {
         PuzzleFactory.WORDS.forEach { w -> assertTrue(w, w.all { it in 'A'..'Z' }) }
     }
 
+    @Test fun `each anagram level has 100 distinct words of the right length`() {
+        val expected = mapOf(Difficulty.EASY to 5..7, Difficulty.HARD to 8..8, Difficulty.EXTREME to 9..10)
+        expected.forEach { (d, lengths) ->
+            val words = PuzzleFactory.wordsFor(d)
+            assertEquals("$d", 100, words.size)
+            assertEquals("$d : doublons ${words.groupBy { it }.filter { it.value.size > 1 }.keys}", words.size, words.toSet().size)
+            words.forEach { w ->
+                assertTrue("$d : $w", w.length in lengths)
+                assertTrue("$d : $w", w.all { it in 'A'..'Z' })
+                assertTrue("$d : $w n'a aucun mélange possible", w.toSet().size > 1)
+            }
+            // Deux mots d'une même liste ne doivent pas être l'anagramme l'un de l'autre.
+            val byLetters = words.groupBy { it.toList().sorted() }.filter { it.value.size > 1 }
+            assertTrue("$d : anagrammes ${byLetters.values}", byLetters.isEmpty())
+        }
+    }
+
     @Test fun `same seed gives the same series`() {
         assertEquals(PuzzleFactory(Random(42)).series(), PuzzleFactory(Random(42)).series())
     }
