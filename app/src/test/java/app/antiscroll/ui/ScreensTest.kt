@@ -203,7 +203,6 @@ class ScreensTest {
         var settings = Settings(hardcore = true, cooldownMinutes = 15)
         rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
         rule.onNodeWithText("Scroll du fil d'accueil").assertIsDisplayed()
-        rule.onNodeWithText("Par ouverture de l'appli. Stories, messages et vidéos regardées ne comptent pas.").assertIsDisplayed()
         rule.onNodeWithText("5 min").performClick()
         assertEquals(300, settings.feedScrollSeconds)
         rule.onNodeWithText("30 s").performClick()

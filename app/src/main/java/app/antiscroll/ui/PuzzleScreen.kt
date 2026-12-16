@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -173,6 +174,8 @@ private fun Tile(
         enabled = enabled,
         modifier = modifier.height(56.dp).testTag(tag),
         shape = RoundedCornerShape(16.dp),
+        // Pas de marge interne : « 20 » ou « Valider » tiennent même dans une tuile étroite.
+        contentPadding = PaddingValues(horizontal = 2.dp),
         border = BorderStroke(1.dp, if (on) BlockColors.ring else GameColors.line),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (on) BlockColors.ring else GameColors.tile,
@@ -180,7 +183,7 @@ private fun Tile(
             disabledContainerColor = if (on) BlockColors.ring else GameColors.tile.copy(alpha = .4f),
             disabledContentColor = if (on) BlockColors.background else BlockColors.ink.copy(alpha = .35f),
         ),
-    ) { Text(label, fontSize = size, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, maxLines = 1) }
+    ) { Text(label, fontSize = size, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, maxLines = 1, softWrap = false) }
 }
 
 @Composable
@@ -234,7 +237,7 @@ private fun Keypad(input: String, onInput: (String) -> Unit, onOk: () -> Unit) {
     TileGrid(keys, 3) { k, m ->
         when (k) {
             "⌫" -> Tile(k, "key-del", m, size = 20.sp) { onInput(input.dropLast(1)) }
-            "OK" -> Tile(k, "key-ok", m, on = true, enabled = input.isNotEmpty(), size = 18.sp, onClick = onOk)
+            "OK" -> Tile(k, "key-ok", m, on = input.isNotEmpty(), enabled = input.isNotEmpty(), size = 18.sp, onClick = onOk)
             else -> Tile(k, "key-$k", m) { if (input.length < 4) onInput(input + k) }
         }
     }
@@ -331,7 +334,7 @@ private fun AnagramGame(p: Anagram, onSolved: () -> Unit, onFailed: () -> Unit) 
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Tile("Effacer", "anagram-del", Modifier.weight(1f), size = 16.sp, enabled = picked.isNotEmpty()) { picked.removeAt(picked.lastIndex) }
-        Tile("Valider", "anagram-ok", Modifier.weight(1f), on = true, size = 16.sp, enabled = picked.size == p.letters.size) {
+        Tile("Valider", "anagram-ok", Modifier.weight(1f), on = picked.size == p.letters.size, size = 16.sp, enabled = picked.size == p.letters.size) {
             if (p.check(picked.map { p.letters[it] }.joinToString("")))  onSolved() else onFailed()
         }
     }
