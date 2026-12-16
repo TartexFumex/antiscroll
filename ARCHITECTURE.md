@@ -179,6 +179,16 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
   équiprobables à tous les niveaux. Carte et drapeaux embarqués, sources et licences : `tools/geo/README.md`.
 - Le verrou vit dans le service (pas sauvegardé) : il saute si Android relance le service.
 
+## Onglet Jeux (parties libres)
+
+- `ui/GamesScreen.kt` : choix du niveau, « Série au hasard » (parmi les 7 jeux, quels que soient
+  les jeux cochés dans Limites) ou un seul défi d'un jeu choisi (`freePlayRules`). Temps du niveau.
+- Son niveau est `Settings.freePlayDifficulty` (clé `free_play_difficulty`), distinct de
+  `puzzleDifficulty` : le changer ne touche pas au niveau des modes.
+- `FreePlayScreen` s'affiche en plein écran par-dessus les onglets (`MainActivity`). Réussite :
+  « Bravo ! » puis Rejouer ou Retour ; erreur ou temps écoulé : nouvelle série. Aucun effet sur
+  les limites, le verrou du mode jeu, les bonus ni les statistiques.
+
 ## Données et confidentialité
 
 - Le service ne lit **jamais le texte affiché**, seulement les noms de paquets et identifiants

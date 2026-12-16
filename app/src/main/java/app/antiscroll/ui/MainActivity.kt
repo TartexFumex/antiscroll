@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.antiscroll.core.UpdateController
+import app.antiscroll.core.puzzle.PuzzleKind
 import app.antiscroll.core.todayView
 import app.antiscroll.data.GithubUpdates
 import app.antiscroll.data.Settings
@@ -82,12 +83,23 @@ private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, u
 
     val (todayState, week) = todayView(live.tracker, history, LocalDate.now().toEpochDay())
 
+    // Partie libre en cours (onglet Jeux) : plein écran, par-dessus les onglets.
+    var playing by rememberSaveable { mutableStateOf(false) }
+    var playingKind by rememberSaveable { mutableStateOf<PuzzleKind?>(null) }
+    if (playing) {
+        FreePlayScreen(settings.freePlayDifficulty, playingKind, onExit = { playing = false })
+        return
+    }
+
     AntiscrollApp(tab, { tab = it }, banner = { UpdateBanner(updateState, installedVersion, updates::update, updates::dismiss) }) {
         when (tab) {
             TAB_HOME -> HomeScreen(todayState, week, settings, serviceEnabled, openA11y)
             TAB_APPS -> AppsScreen(settings, serviceEnabled, live.detection, { app, on ->
                 update { s -> s.copy(enabledApps = if (on) s.enabledApps + app else s.enabledApps - app) }
             }, openA11y)
+            TAB_GAMES -> GamesScreen(settings.freePlayDifficulty, { d -> update { it.copy(freePlayDifficulty = d) } }) { kind ->
+                playingKind = kind; playing = true
+            }
             else -> LimitsScreen(settings, update) // TAB_LIMITS
         }
     }

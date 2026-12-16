@@ -160,9 +160,11 @@ fun BottomTabs(selected: Int, onSelect: (Int) -> Unit) {
             TABS.forEachIndexed { i, (label, icon) ->
                 val on = i == selected
                 val color = if (on) p.accent else p.muted
+                // Largeur partagée : les 4 onglets tiennent sur un petit écran avec une grande police.
                 Column(
-                    Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Tab) { onSelect(i) }
-                        .padding(horizontal = 18.dp, vertical = 6.dp),
+                    Modifier.weight(1f).padding(horizontal = 2.dp).clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Tab) { onSelect(i) }.testTag("tab-$i")
+                        .padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -173,7 +175,8 @@ fun BottomTabs(selected: Int, onSelect: (Int) -> Unit) {
                         Icon(painterResource(icon), contentDescription = null, tint = color,
                             modifier = Modifier.size(22.dp).testTag("tab-icon-$i"))
                     }
-                    Text(label, color = color, fontSize = 12.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold)
+                    Text(label, color = color, fontSize = 12.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -183,10 +186,12 @@ fun BottomTabs(selected: Int, onSelect: (Int) -> Unit) {
 /** Onglets du bas, dans l'ordre de [TABS]. */
 const val TAB_HOME = 0
 const val TAB_APPS = 1
-const val TAB_LIMITS = 2
+const val TAB_GAMES = 2
+const val TAB_LIMITS = 3
 
 val TABS = listOf(
     "Accueil" to app.antiscroll.R.drawable.ic_nav_home,
     "Apps" to app.antiscroll.R.drawable.ic_nav_apps,
+    "Jeux" to app.antiscroll.R.drawable.ic_nav_games,
     "Limites" to app.antiscroll.R.drawable.ic_nav_limits,
 )

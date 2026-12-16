@@ -94,7 +94,7 @@ class ScreensTest {
 
     @Test fun `limits screen changes cooldown with chips`() {
         var settings = Settings()
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
         rule.onNodeWithText("Session max").assertIsDisplayed()
         rule.onNodeWithText("20 min").assertIsDisplayed()
         rule.onNodeWithText("aucun").assertIsDisplayed()
@@ -140,7 +140,9 @@ class ScreensTest {
         var tab = 0
         rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(tab, { tab = it }) {} } }
         rule.onNodeWithText("Limites").performClick()
-        assertEquals(2, tab)
+        assertEquals(TAB_LIMITS, tab)
+        rule.onNodeWithText("Jeux").performClick()
+        assertEquals(TAB_GAMES, tab)
     }
 
     @Test fun `block screen shows countdown and locked app`() {
@@ -192,7 +194,7 @@ class ScreensTest {
 
     @Test fun `classic limits show the mini game level`() {
         var settings = Settings()
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
         rule.onNodeWithText(MINI_GAME_TEXT).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Difficile").performScrollTo().performClick()
         assertEquals(Difficulty.HARD, settings.puzzleDifficulty)
@@ -200,7 +202,7 @@ class ScreensTest {
 
     @Test fun `games sub menu lets you untick games but keeps at least one`() {
         var settings by mutableStateOf(Settings())
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
         rule.onNodeWithTag("games-row").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Tous").assertIsDisplayed()
         rule.onNodeWithTag("games-row").performClick()
@@ -220,7 +222,7 @@ class ScreensTest {
     @Test fun `games row sits under the game mode in hardcore`() {
         rule.setContent {
             AntiscrollTheme(dark = false) {
-                AntiscrollApp(2, {}) { LimitsScreen(Settings(hardcore = true, puzzleGame = true, puzzleKinds = setOf(PuzzleKind.MEMORY))) {} }
+                AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(Settings(hardcore = true, puzzleGame = true, puzzleKinds = setOf(PuzzleKind.MEMORY))) {} }
             }
         }
         rule.onNodeWithText("1 sur 7").performScrollTo().assertIsDisplayed()
@@ -241,7 +243,7 @@ class ScreensTest {
 
     @Test fun `hardcore toggle turns the mode on`() {
         var settings = Settings()
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
         rule.onNodeWithTag("session-slider").assertIsEnabled()
         rule.onNodeWithTag("hardcore-toggle").assertIsOff().performClick()
         assertEquals(true, settings.hardcore)
@@ -249,7 +251,7 @@ class ScreensTest {
 
     @Test fun `hardcore greys out the time limits`() {
         var settings = Settings(hardcore = true)
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
         rule.onNodeWithTag("hardcore-toggle").assertIsOn()
         rule.onNodeWithText(HARDCORE_ON_TEXT).assertIsDisplayed()
         rule.onNodeWithTag("session-slider").assertIsNotEnabled()
@@ -271,7 +273,7 @@ class ScreensTest {
 
     @Test fun `hardcore lets you choose the feed scroll time`() {
         var settings = Settings(hardcore = true, cooldownMinutes = 15)
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
         rule.onNodeWithText("Scroll du fil d'accueil").assertIsDisplayed()
         rule.onNodeWithText("5 min").performClick()
         assertEquals(300, settings.feedScrollSeconds)
@@ -282,33 +284,33 @@ class ScreensTest {
     }
 
     @Test fun `feed scroll time is hidden without hardcore`() {
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(Settings()) {} } } }
         rule.onAllNodesWithText("Scroll du fil d'accueil").assertCountEquals(0)
     }
 
     @Test fun `game mode toggle appears with hardcore and turns on`() {
         var settings = Settings(hardcore = true)
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
         rule.onNodeWithText(PUZZLE_GAME_TEXT).performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("puzzle-toggle").assertIsOff().performClick()
         assertEquals(true, settings.puzzleGame)
     }
 
     @Test fun `game mode toggle is hidden without hardcore`() {
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings()) {} } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(Settings()) {} } } }
         rule.onAllNodesWithText("Mode jeu").assertCountEquals(0)
     }
 
     @Test fun `game level chips appear once the game is on`() {
         var settings = Settings(hardcore = true, puzzleGame = true)
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(settings) { settings = it(settings) } } } }
         rule.onNodeWithText("Niveau du jeu").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Extrême").performScrollTo().performClick()
         assertEquals(app.antiscroll.core.puzzle.Difficulty.EXTREME, settings.puzzleDifficulty)
     }
 
     @Test fun `game level chips are hidden while the game is off`() {
-        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(2, {}) { LimitsScreen(Settings(hardcore = true)) {} } } }
+        rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(Settings(hardcore = true)) {} } } }
         rule.onAllNodesWithText("Niveau du jeu").assertCountEquals(0)
     }
 }
