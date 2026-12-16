@@ -110,10 +110,8 @@ class MiniGameRewardTest {
         assertNull(hard.onMiniGameWon(SECOND))
     }
 
-    @Test fun `offer texts`() {
-        assertEquals("Réussis le mini-jeu : 10 % d'attente en moins.", miniGameOfferText(BlockReason.SESSION_LIMIT, null))
-        assertEquals("Réussis le mini-jeu : 3 min de plus aujourd'hui.", miniGameOfferText(BlockReason.DAILY_CAP, 60 * MINUTE))
-        assertEquals("Réussis le mini-jeu : 45 s de plus aujourd'hui.", miniGameOfferText(BlockReason.DAILY_CAP, 15 * MINUTE))
+    @Test fun `texts say only that you win a little time`() {
+        listOf(MINI_GAME_OFFER, MINI_GAME_WON).forEach { assertTrue(it, "%" !in it && it.contains("un peu de temps")) }
         assertEquals("1 min 30", formatGain(90 * SECOND))
     }
 }

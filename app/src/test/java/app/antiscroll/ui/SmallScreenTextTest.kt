@@ -101,8 +101,8 @@ class SmallScreenTextTest {
         rule.setContent {
             BlockScreen(
                 5 * 60_000L, BlockReason.DAILY_CAP, MonitoredApp.INSTAGRAM, 60 * 60_000L, {}, clock = { 0L },
-                miniGameText = "Réussis le mini-jeu : 3 min de plus aujourd'hui.", onMiniGame = { played = true },
-                notice = "Bravo : 30 s d'attente en moins.",
+                miniGameText = "Réussis le mini-jeu pour gagner un peu de temps.", onMiniGame = { played = true },
+                notice = "Bravo, tu as gagné un peu de temps.",
             )
         }
         assertOnOneLine("Mini-jeu", "Retour à l'accueil", "5:00")

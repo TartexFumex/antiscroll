@@ -21,8 +21,8 @@ import app.antiscroll.core.ScreenSnapshot
 import app.antiscroll.core.SessionTracker
 import app.antiscroll.core.SharedFeedGate
 import app.antiscroll.core.TimedStep
-import app.antiscroll.core.formatGain
-import app.antiscroll.core.miniGameOfferText
+import app.antiscroll.core.MINI_GAME_OFFER
+import app.antiscroll.core.MINI_GAME_WON
 import app.antiscroll.core.puzzle.PuzzleLock
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
@@ -240,7 +240,7 @@ class AntiscrollService : AccessibilityService() {
             app = app,
             todayMs = tracker.state.todayByApp[app] ?: 0L,
             totalMs = tracker.limits.cooldownMs,
-            miniGame = tracker.miniGameCause(now())?.let { miniGameOfferText(it, tracker.limits.dailyCapMs) },
+            miniGame = tracker.miniGameCause(now())?.let { MINI_GAME_OFFER },
             difficulty = settings.puzzleDifficulty,
             notice = notice,
         )
@@ -256,13 +256,13 @@ class AntiscrollService : AccessibilityService() {
             is MiniGameReward.PauseShortened -> {
                 if (content == null) overlay.hide()
                 else overlay.show(
-                    blockContent(reward.untilMs, content.reason, content.app, notice = "Bravo : ${formatGain(reward.savedMs)} d'attente en moins."),
+                    blockContent(reward.untilMs, content.reason, content.app, notice = MINI_GAME_WON),
                     force = true,
                 )
             }
             is MiniGameReward.DayExtended -> {
                 overlay.hide()
-                Toast.makeText(this, "Bravo : ${formatGain(reward.addedMs)} de plus aujourd'hui.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, MINI_GAME_WON, Toast.LENGTH_LONG).show()
             }
             null -> overlay.hide()
         }

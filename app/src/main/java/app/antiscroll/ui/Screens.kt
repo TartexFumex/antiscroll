@@ -184,7 +184,7 @@ fun difficultyText(d: Difficulty): String = when (d) {
 }
 
 /** Mode classique : ce que rapportent les mini-jeux, sous le choix du niveau. */
-const val MINI_GAME_TEXT = "Pendant une pause : 10 % d'attente en moins. Au plafond du jour : 5 % du plafond en plus."
+const val MINI_GAME_TEXT = "Pendant une pause ou au plafond du jour, réussis un mini-jeu pour gagner un peu de temps."
 
 /** « Plafond du jour : 60 min », plus le temps gagné aux mini-jeux s'il y en a. */
 fun dailyCapText(capMinutes: Int, bonusMs: Long): String =

@@ -29,9 +29,8 @@ fun blockSubtitle(todayMs: Long, app: MonitoredApp): String =
 /** Temps gagné aux mini-jeux : « 30 s », « 3 min », « 1 min 30 ». */
 fun formatGain(ms: Long): String = formatShortDuration(((ms.coerceAtLeast(0) + 500) / 1000).toInt())
 
-/** Ce que rapporte le mini-jeu, affiché au-dessus du bouton de l'écran de blocage. */
-fun miniGameOfferText(cause: BlockReason, dailyCapMs: Long?): String = when (cause) {
-    BlockReason.DAILY_CAP ->
-        "Réussis le mini-jeu : ${formatGain(((dailyCapMs ?: 0L) * SessionTracker.DAY_BONUS_RATIO).toLong())} de plus aujourd'hui."
-    else -> "Réussis le mini-jeu : ${(SessionTracker.PAUSE_CUT_RATIO * 100).toInt()} % d'attente en moins."
-}
+/** Offre du mini-jeu, affichée au-dessus du bouton de l'écran de blocage (sans chiffres, voulu par Matthieu). */
+const val MINI_GAME_OFFER = "Réussis le mini-jeu pour gagner un peu de temps."
+
+/** Message après une série réussie. */
+const val MINI_GAME_WON = "Bravo, tu as gagné un peu de temps."

@@ -165,13 +165,13 @@ class ScreensTest {
             AntiscrollTheme(dark = false) {
                 BlockScreen(
                     now + 4 * MINUTE, BlockReason.SESSION_LIMIT, MonitoredApp.YOUTUBE, 20 * MINUTE, {}, clock = { now },
-                    totalMs = 5 * MINUTE, miniGameText = "Réussis le mini-jeu : 10 % d'attente en moins.",
-                    onMiniGame = { played = true }, notice = "Bravo : 30 s d'attente en moins.",
+                    totalMs = 5 * MINUTE, miniGameText = "Réussis le mini-jeu pour gagner un peu de temps.",
+                    onMiniGame = { played = true }, notice = "Bravo, tu as gagné un peu de temps.",
                 )
             }
         }
-        rule.onNodeWithText("Réussis le mini-jeu : 10 % d'attente en moins.").assertIsDisplayed()
-        rule.onNodeWithText("Bravo : 30 s d'attente en moins.").assertIsDisplayed()
+        rule.onNodeWithText("Réussis le mini-jeu pour gagner un peu de temps.").assertIsDisplayed()
+        rule.onNodeWithText("Bravo, tu as gagné un peu de temps.").assertIsDisplayed()
         rule.onNodeWithText("Mini-jeu").performClick()
         assertEquals(true, played)
     }
