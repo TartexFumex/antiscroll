@@ -20,8 +20,8 @@ data class DetectionRules(
     /** Écrans où défiler n'est pas du scroll de fil : stories, vidéo YouTube regardée. */
     val notFeedViewIds: Set<String> = NOT_FEED_VIEW_IDS,
     /**
-     * Barre d'onglets du bas : un flux affiché sans elle a été ouvert depuis un message, un post
-     * ou un profil, pas depuis l'onglet Reels (identifiants devinés).
+     * Barre d'onglets du bas : un reel ouvert depuis un écran qui ne l'a pas (une conversation)
+     * est une vidéo envoyée. Identifiants devinés, utilisés seulement une fois vus à l'écran.
      */
     val tabBarViewIds: Map<MonitoredApp, Set<String>> = TAB_BAR_VIEW_IDS,
 ) {

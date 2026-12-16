@@ -15,8 +15,6 @@ class SharedFeedGateTest {
     private val dmScreen = ScreenSnapshot(ig, setOf("$ig:id/row_thread_composer_edittext"))
     private val igHome = ScreenSnapshot(ig, setOf("$ig:id/feed_tab"))
     private val reelsScreen = ScreenSnapshot(ig, setOf("$ig:id/clips_viewer_view_pager"))
-    /** Onglet Reels : la barre d'onglets reste en bas. */
-    private val reelsTab = ScreenSnapshot(ig, setOf("$ig:id/clips_viewer_view_pager", "$ig:id/tab_bar"))
     private val h = 2400
 
     /** Ouvre un reel depuis une conversation Instagram à l'instant 0. */
@@ -33,29 +31,7 @@ class SharedFeedGateTest {
     @Test fun `reels tab opened from the home feed is not shared`() {
         val g = SharedFeedGate()
         g.apply(igHome, Detection.OtherScreen(MonitoredApp.INSTAGRAM), 0)
-        assertEquals(reels, g.apply(reelsTab, reels, 0))
-    }
-
-    @Test fun `a reel shown without the tab bar is shared, whatever the previous screen`() {
-        val g = SharedFeedGate()
-        // Conversation non reconnue (identifiants inconnus) : le reel plein écran sans onglets passe.
-        g.apply(ScreenSnapshot(ig, setOf("$ig:id/unknown_thread")), Detection.OtherScreen(MonitoredApp.INSTAGRAM), 0)
-        assertEquals(sharedReel, g.apply(reelsScreen, reels, 0))
-    }
-
-    @Test fun `scroll events without movement keep the shared reel`() {
-        val g = openedFromDm()
-        // La vidéo se lit : Instagram envoie des défilements sans distance, sur le même reel.
-        assertFalse(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 2_000, offset = 0))
-        assertFalse(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 9_000, offset = 0))
-        assertFalse(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 20_000, offset = 0))
-        assertEquals(sharedReel, g.apply(reelsScreen, reels, 25_000))
-    }
-
-    @Test fun `sliding the reel away ends it`() {
-        val g = openedFromDm()
-        g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 2_000, offset = 0)
-        assertTrue(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 9_000, offset = -900))
+        assertEquals(reels, g.apply(reelsScreen, reels, 0))
     }
 
     @Test fun `short opened from a whatsapp link is shared`() {
@@ -112,7 +88,7 @@ class SharedFeedGateTest {
     @Test fun `scrolls outside a shared reel change nothing`() {
         val g = SharedFeedGate()
         g.apply(igHome, Detection.OtherScreen(MonitoredApp.INSTAGRAM), 0)
-        g.apply(reelsTab, reels, 0)
+        g.apply(reelsScreen, reels, 0)
         assertFalse(g.onScroll(0, -1, h, 5_000))
     }
 
@@ -128,5 +104,48 @@ class SharedFeedGateTest {
         g.onScroll(0, -1, h, 5_000)
         g.apply(dmScreen, Detection.OtherScreen(MonitoredApp.INSTAGRAM), 5 * MINUTE)
         assertEquals(sharedReel, g.apply(reelsScreen, reels, 5 * MINUTE))
+    }
+
+    /* ---------- Ajouts : reels reçus en DM ---------- */
+
+    private val tabsHome = ScreenSnapshot(ig, setOf("$ig:id/tab_bar", "$ig:id/feed_tab"))
+    private val unknownThread = ScreenSnapshot(ig, setOf("$ig:id/unknown_thread"))
+    private val other = Detection.OtherScreen(MonitoredApp.INSTAGRAM)
+
+    @Test fun `scroll events without movement keep the shared reel`() {
+        val g = openedFromDm()
+        // La vidéo se lit : Instagram envoie des défilements sans distance, sur le même reel.
+        assertFalse(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 2_000, offset = 0))
+        assertFalse(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 9_000, offset = 0))
+        assertFalse(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 20_000, offset = 0))
+        assertEquals(sharedReel, g.apply(reelsScreen, reels, 25_000))
+    }
+
+    @Test fun `sliding the reel away ends it`() {
+        val g = openedFromDm()
+        g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 2_000, offset = 0)
+        assertTrue(g.onScroll(deltaY = 0, itemIndex = 0, screenHeight = h, nowMs = 9_000, offset = -900))
+    }
+
+    @Test fun `reel opened from an unrecognised screen without tabs is shared once the tab bar was seen`() {
+        val g = SharedFeedGate()
+        g.apply(tabsHome, other, 0)
+        g.apply(unknownThread, other, 1_000)
+        assertEquals(sharedReel, g.apply(reelsScreen, reels, 2_000))
+    }
+
+    @Test fun `without ever seeing the tab bar a screen without tabs proves nothing`() {
+        val g = SharedFeedGate()
+        g.apply(unknownThread, other, 0)
+        assertEquals(reels, g.apply(reelsScreen, reels, 1_000))
+    }
+
+    @Test fun `reels tab and reels from the feed stay blocked`() {
+        val g = SharedFeedGate()
+        // Depuis l'accueil (barre visible), même si l'onglet Reels cache la barre.
+        g.apply(tabsHome, other, 0)
+        assertEquals(reels, g.apply(reelsScreen, reels, 1_000))
+        g.apply(tabsHome, other, 2_000)
+        assertEquals(reels, g.apply(ScreenSnapshot(ig, reelsScreen.viewIds + "$ig:id/tab_bar"), reels, 3_000))
     }
 }

@@ -3,9 +3,11 @@ package app.antiscroll.core
 /**
  * Laisse regarder une vidéo envoyée en message.
  *
- * Un flux ouvert juste après une conversation (messages Instagram, WhatsApp, Messenger…), ou un
- * reel Instagram ouvert hors de l'onglet Reels (sans la barre d'onglets en bas), est
- * marqué « envoyé ». Il le reste jusqu'au premier défilement dans le flux, ou au plus
+ * Un flux ouvert juste après une conversation (messages Instagram, WhatsApp, Messenger…) est
+ * marqué « envoyé ». Comme les identifiants des conversations Instagram sont devinés, un reel
+ * ouvert depuis un écran sans barre d'onglets en bas (une conversation l'est) l'est aussi, mais
+ * seulement si cette barre a déjà été vue : ses identifiants sont alors confirmés. L'onglet
+ * Reels et un reel ouvert depuis le fil viennent d'un écran avec la barre : ils restent fermés. Il le reste jusqu'au premier défilement dans le flux, ou au plus
  * [maxSharedMs] : à partir de là, c'est de nouveau du scroll et les règles normales s'appliquent.
  */
 class SharedFeedGate(
@@ -15,6 +17,8 @@ class SharedFeedGate(
     private val openingMs: Long = 1_500,
 ) {
     private var fromMessages = false
+    private var fromScreenWithoutTabs = false
+    private val tabBarSeen = HashSet<MonitoredApp>()
     private var inFeed = false
     private var shared = false
     private var sharedSinceMs = 0L
@@ -25,7 +29,7 @@ class SharedFeedGate(
         if (detection is Detection.ShortFeed) {
             if (!inFeed) {
                 inFeed = true
-                shared = fromMessages || openedOutsideTabs(snapshot, detection.app)
+                shared = fromMessages || (fromScreenWithoutTabs && detection.app in tabBarSeen)
                 sharedSinceMs = nowMs
                 lastItemIndex = -1
                 lastOffset = null
@@ -37,6 +41,13 @@ class SharedFeedGate(
         if (snapshot.packageName == null || snapshot.packageName in TRANSIENT_PACKAGES) return detection
         inFeed = false
         shared = false
+        val app = MonitoredApp.fromPackage(snapshot.packageName)
+        val tabs = app?.let { rules.tabBarViewIds[it] }
+        fromScreenWithoutTabs = if (tabs == null) false else {
+            val hasTabs = snapshot.viewIds.any { it in tabs }
+            if (hasTabs) tabBarSeen += app
+            !hasTabs
+        }
         fromMessages = snapshot.packageName in rules.messagingPackages ||
             snapshot.viewIds.any { it in rules.messageViewIds }
         return detection
@@ -71,11 +82,6 @@ class SharedFeedGate(
         return true
     }
 
-    /** Reel Instagram sans barre d'onglets : ouvert depuis un message, un post, un profil… */
-    private fun openedOutsideTabs(snapshot: ScreenSnapshot, app: MonitoredApp): Boolean {
-        val tabs = rules.tabBarViewIds[app] ?: return false
-        return snapshot.viewIds.none { it in tabs }
-    }
 
     /** Enlève la marque « envoyé » d'une détection, une fois la vidéo envoyée finie. */
     fun end(detection: Detection): Detection {
