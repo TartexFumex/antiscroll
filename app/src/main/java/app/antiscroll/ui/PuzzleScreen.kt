@@ -47,15 +47,17 @@ import app.antiscroll.core.formatCountdown
 import app.antiscroll.core.puzzle.Anagram
 import app.antiscroll.core.puzzle.Arithmetic
 import app.antiscroll.core.puzzle.Difficulty
+import app.antiscroll.core.puzzle.FlagMatch
 import app.antiscroll.core.puzzle.MemoryGrid
 import app.antiscroll.core.puzzle.NumberOrder
 import app.antiscroll.core.puzzle.NumberSequence
 import app.antiscroll.core.puzzle.PuzzleRules
 import app.antiscroll.core.puzzle.SeriesStep
+import app.antiscroll.core.puzzle.WorldMapQuiz
 import kotlinx.coroutines.delay
 
 /** Couleurs des tuiles du jeu, sur le fond bleu canard de l'écran de blocage. */
-private object GameColors {
+internal object GameColors {
     val tile = Color(0xFF1A4A4B)
     val line = Color(0xFF2C5B5B)
     val muted = Color(0xFFC9D3CF)
@@ -137,6 +139,8 @@ fun PuzzleGameScreen(
                     is MemoryGrid -> MemoryGame(p, solved, failed, memoryShowMs)
                     is NumberOrder -> NumberOrderGame(p, solved, failed)
                     is Anagram -> AnagramGame(p, solved, failed)
+                    is FlagMatch -> FlagMatchGame(p, solved, failed)
+                    is WorldMapQuiz -> WorldMapGame(p, solved, failed)
                 }
             }
         }
@@ -150,7 +154,7 @@ fun PuzzleGameScreen(
 }
 
 @Composable
-private fun GameText(
+internal fun GameText(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = BlockColors.ink,
@@ -160,11 +164,11 @@ private fun GameText(
 ) = Text(text, modifier, color = color, fontSize = size, fontWeight = weight, fontFamily = Manrope, textAlign = align)
 
 @Composable
-private fun Instruction(text: String) = GameText(text, color = GameColors.muted, size = 15.sp)
+internal fun Instruction(text: String) = GameText(text, color = GameColors.muted, size = 15.sp)
 
 /** Tuile de jeu : bouton arrondi, plein (bleu clair) quand [on]. */
 @Composable
-private fun Tile(
+internal fun Tile(
     label: String,
     tag: String,
     modifier: Modifier = Modifier,
@@ -191,7 +195,7 @@ private fun Tile(
 }
 
 @Composable
-private fun <T> TileGrid(items: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
+internal fun <T> TileGrid(items: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -203,7 +207,7 @@ private fun <T> TileGrid(items: List<T>, columns: Int, cell: @Composable (T, Mod
 }
 
 @Composable
-private fun Panel(content: @Composable () -> Unit) {
+internal fun Panel(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(GameColors.tile)
             .border(1.dp, GameColors.line, RoundedCornerShape(24.dp)).padding(16.dp),

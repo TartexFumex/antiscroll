@@ -10,6 +10,10 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.antiscroll.core.puzzle.Anagram
 import app.antiscroll.core.puzzle.Arithmetic
+import app.antiscroll.core.puzzle.Countries
+import app.antiscroll.core.puzzle.FlagMatch
+import app.antiscroll.core.puzzle.MapRound
+import app.antiscroll.core.puzzle.WorldMapQuiz
 import app.antiscroll.core.puzzle.MemoryGrid
 import app.antiscroll.core.puzzle.NumberOrder
 import app.antiscroll.core.puzzle.NumberSequence
@@ -195,5 +199,45 @@ class PuzzleScreenTest {
         startLevel(app.antiscroll.core.puzzle.Difficulty.EXTREME, listOf(NumberOrder(listOf("1", "A", "2"), listOf("2", "A", "1")), arithmetic, memory, sequence, anagram))
         tap("num-1"); tap("num-2")
         rule.onNodeWithText("Raté : nouvelle série.").assertIsDisplayed()
+    }
+
+    private fun c(code: String) = Countries.byCode(code)!!
+    private val flags = FlagMatch(listOf(c("FR"), c("JP"), c("BR")), listOf(c("BR"), c("FR"), c("JP")))
+    private val quiz = WorldMapQuiz(
+        listOf(
+            MapRound(c("IT"), listOf(c("ES"), c("IT"), c("DE"), c("FR"))),
+            MapRound(c("CA"), listOf(c("CA"), c("US"), c("MX"), c("BR"))),
+        ),
+    )
+
+    @Test fun `flags match in either order then map streak unlocks`() {
+        start(listOf(flags, quiz, arithmetic))
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Pays et drapeaux")
+        tap("country-FR"); tap("flag-FR")
+        tap("flag-JP"); tap("country-JP")
+        rule.onNodeWithTag("flags-progress").assertTextEquals("2 / 3")
+        tap("country-BR"); tap("flag-BR")
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Planisphère")
+        rule.onNodeWithTag("map-progress").assertTextEquals("0 / 2")
+        tap("answer-IT")
+        rule.onNodeWithTag("map-progress").assertTextEquals("1 / 2")
+        tap("answer-CA")
+        solveArithmetic()
+        assertEquals(1, unlocked)
+    }
+
+    @Test fun `wrong flag restarts the series`() {
+        start(listOf(flags, quiz, arithmetic), listOf(arithmetic, memory, order))
+        tap("country-FR"); tap("flag-JP")
+        rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Calcul mental")
+    }
+
+    @Test fun `a miss on the map breaks the streak`() {
+        start(listOf(quiz, flags, arithmetic), listOf(arithmetic, memory, order))
+        tap("answer-IT")
+        tap("answer-US")
+        rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Calcul mental")
     }
 }

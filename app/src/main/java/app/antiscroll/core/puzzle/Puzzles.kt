@@ -2,13 +2,15 @@ package app.antiscroll.core.puzzle
 
 import kotlin.random.Random
 
-/** Les cinq casse-têtes du mode jeu. */
+/** Les casse-têtes du mode jeu. */
 enum class PuzzleKind(val title: String) {
     ARITHMETIC("Calcul mental"),
     SEQUENCE("Suite logique"),
     MEMORY("Mémoire de cases"),
     NUMBER_ORDER("Nombres dans l'ordre"),
     ANAGRAM("Mot mélangé"),
+    FLAGS("Pays et drapeaux"),
+    WORLD_MAP("Planisphère"),
 }
 
 /** Un casse-tête tiré au hasard. Pur Kotlin : la génération et la vérification sont testées sans téléphone. */
@@ -85,6 +87,31 @@ data class Anagram(val word: String, val letters: List<Char>) : Puzzle {
     fun check(input: String): Boolean = input.equals(word, ignoreCase = true)
 }
 
+/**
+ * Pays et drapeaux : relier chaque pays de [countries] (colonne de gauche) à son drapeau,
+ * les drapeaux étant mélangés dans l'ordre de [flags] (colonne de droite).
+ */
+data class FlagMatch(val countries: List<Country>, val flags: List<Country>) : Puzzle {
+    override val kind get() = PuzzleKind.FLAGS
+    val size: Int get() = countries.size
+
+    fun isMatch(country: Country, flag: Country): Boolean = country.code == flag.code
+}
+
+/**
+ * Planisphère : un pays est en surbrillance, retrouver son nom parmi des propositions.
+ * Il faut réussir toutes les [rounds] d'affilée : une erreur relance la série.
+ */
+data class WorldMapQuiz(val rounds: List<MapRound>) : Puzzle {
+    override val kind get() = PuzzleKind.WORLD_MAP
+    val streak: Int get() = rounds.size
+}
+
+/** Une manche du planisphère : [target] en surbrillance, [options] proposés (dont [target]). */
+data class MapRound(val target: Country, val options: List<Country>) {
+    fun check(choice: Country): Boolean = choice.code == target.code
+}
+
 /** Tire des casse-têtes au hasard. [random] est injectable pour des tests reproductibles. */
 class PuzzleFactory(
     private val random: Random = Random.Default,
@@ -97,6 +124,8 @@ class PuzzleFactory(
         PuzzleKind.MEMORY -> memory()
         PuzzleKind.NUMBER_ORDER -> numberOrder()
         PuzzleKind.ANAGRAM -> anagram()
+        PuzzleKind.FLAGS -> flagMatch()
+        PuzzleKind.WORLD_MAP -> worldMap()
     }
 
     /** Une série : casse-têtes de types tous différents, dans un ordre aléatoire. */
@@ -191,6 +220,30 @@ class PuzzleFactory(
         var letters = word.toList()
         while (String(letters.toCharArray()) == word) letters = word.toList().shuffled(random)
         return Anagram(word, letters)
+    }
+
+    fun flagMatch(): FlagMatch {
+        val picked = Countries.forDifficulty(difficulty).shuffled(random).take(difficulty.flagPairs)
+        var flags = picked.shuffled(random)
+        // Jamais déjà dans l'ordre : il faut chercher chaque drapeau.
+        while (flags == picked) flags = picked.shuffled(random)
+        return FlagMatch(picked, flags)
+    }
+
+    /**
+     * Facile : propositions tirées au hasard. Difficile et Extrême : les pays voisins,
+     * bien plus faciles à confondre.
+     */
+    fun worldMap(): WorldMapQuiz {
+        val pool = Countries.forDifficulty(difficulty)
+        val targets = pool.shuffled(random).take(difficulty.mapStreak)
+        return WorldMapQuiz(
+            targets.map { target ->
+                val others = if (difficulty == Difficulty.EASY) pool.filter { it != target }.shuffled(random)
+                else Countries.nearest(target, Countries.ALL)
+                MapRound(target, (others.take(difficulty.mapOptions - 1) + target).shuffled(random))
+            },
+        )
     }
 
     companion object {

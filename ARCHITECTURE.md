@@ -125,7 +125,7 @@ alerte à 80 %.
   incrustation (popup) par-dessus l'écran d'accueil.
 - Pendant la pause, toute réouverture du flux réaffiche l'écran de blocage.
 - **Mini-jeux** : l'écran de blocage a un bouton « Mini-jeu » qui ouvre `PuzzleGameScreen` dans la
-  même fenêtre (mêmes 5 casse-têtes et même niveau `Difficulty` que le mode jeu hardcore, réglé
+  même fenêtre (mêmes casse-têtes et même niveau `Difficulty` que le mode jeu hardcore, réglé
   dans Limites). « Retour à la pause » ou la touche retour revient au blocage. Série réussie :
   `SessionTracker.onMiniGameWon`, selon la cause du blocage (`TrackerState.blockCause`, gardée
   pendant toute la pause même quand l'écran affiche « Toujours en pause ») :
@@ -168,11 +168,15 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
 - Chaque fermeture hardcore (flux de vidéos courtes ou fil d'accueil) verrouille toutes les
   applis surveillées (`PuzzleLock`), après 1 s pour laisser passer les gestes BACK/HOME.
 - Tant que c'est verrouillé, ouvrir une appli surveillée affiche `PuzzleGameScreen` par-dessus.
-- Une série = casse-têtes de types différents tirés au hasard parmi 5 (calcul mental, suite
-  logique, mémoire de cases, nombres dans l'ordre, mot mélangé). Le niveau (`Difficulty`) fixe
+- Une série = casse-têtes de types différents tirés au hasard parmi 7 (calcul mental, suite
+  logique, mémoire de cases, nombres dans l'ordre, mot mélangé, pays et drapeaux, planisphère). Le niveau (`Difficulty`) fixe
   leur nombre, le temps et la difficulté de chacun : Facile 3 en 1 min, Difficile 4 en 1 min,
   Extrême 5 en 45 s.
   Erreur ou temps écoulé : nouvelle série. Réussite : verrou levé, l'appli est utilisable.
+- Jeux de géographie (`Countries`, `WorldMap`, `ui/GeoGames.kt`) : relier 3/4/5 pays à leur
+  drapeau ; trouver 2/3/4 pays d'affilée sur le planisphère (4, 4 puis 6 propositions, voisins
+  comme leurres en Difficile et Extrême, zoom auto sur les petits pays). Pays très connus en
+  Facile, plus rares ensuite. Carte et drapeaux embarqués, sources et licences : `tools/geo/README.md`.
 - Le verrou vit dans le service (pas sauvegardé) : il saute si Android relance le service.
 
 ## Données et confidentialité
