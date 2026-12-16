@@ -7,8 +7,8 @@ Tout est embarqué dans l'APK : aucun accès réseau pendant le jeu.
 | `app/src/main/assets/world.txt` | Natural Earth 1:110m via le paquet npm `world-atlas` | données dans le domaine public, paquet ISC (`licenses/world-atlas-ISC.txt`) |
 | `app/src/main/assets/flags/*.webp` | paquet npm `flag-icons` (format 4:3) | MIT (`licenses/flag-icons-MIT.txt`) |
 
-Les noms français et les niveaux (tier 1 à 3) sont tenus à la main dans
-`core/puzzle/Countries.kt`, avec le centre de chaque pays (`CENTERS`, copié de `world.txt`).
+Les noms français sont tenus à la main dans `core/puzzle/Countries.kt`. Tous les pays
+ont la même chance de sortir, à tous les niveaux.
 
 ## Régénérer
 
