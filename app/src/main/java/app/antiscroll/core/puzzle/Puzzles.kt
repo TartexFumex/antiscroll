@@ -11,6 +11,9 @@ enum class PuzzleKind(val title: String) {
     ANAGRAM("Mot mélangé"),
     FLAGS("Pays et drapeaux"),
     WORLD_MAP("Planisphère"),
+    CAPITALS("Capitales"),
+    CHRONOLOGY("Chronologie"),
+    STROOP("Stroop des couleurs"),
     ;
 
     companion object {
@@ -117,6 +120,60 @@ data class MapRound(val target: Country, val options: List<Country>) {
     fun check(choice: Country): Boolean = choice.code == target.code
 }
 
+/**
+ * Capitales : un pays s'affiche, choisir sa capitale parmi les propositions.
+ * Il faut réussir toutes les [rounds] d'affilée : une erreur relance la série.
+ */
+data class CapitalQuiz(val rounds: List<CapitalRound>) : Puzzle {
+    override val kind get() = PuzzleKind.CAPITALS
+    val streak: Int get() = rounds.size
+}
+
+/** Une manche des Capitales : la capitale de [country] parmi celles de [options] (dont [country]). */
+data class CapitalRound(val country: Country, val options: List<Country>) {
+    fun check(choice: Country): Boolean = choice.code == country.code
+}
+
+/** Chronologie : toucher les [events] du plus ancien au plus récent ; [layout] est l'ordre affiché. */
+data class Chronology(val layout: List<HistoricEvent>) : Puzzle {
+    override val kind get() = PuzzleKind.CHRONOLOGY
+    val order: List<HistoricEvent> get() = layout.sortedBy { it.year }
+    val count: Int get() = layout.size
+
+    /** L'événement touché est-il le bon après [done] bons appuis ? */
+    fun isCorrectTap(done: Int, tapped: HistoricEvent): Boolean = order.getOrNull(done) == tapped
+}
+
+/** Couleurs du Stroop : le mot affiché et sa teinte (ARGB). */
+enum class Ink(val word: String, val argb: Long) {
+    RED("ROUGE", 0xFFFF5A5F),
+    BLUE("BLEU", 0xFF5B9BFF),
+    GREEN("VERT", 0xFF4CD07D),
+    YELLOW("JAUNE", 0xFFFFD84A),
+    PURPLE("VIOLET", 0xFFC084FC),
+    ORANGE("ORANGE", 0xFFFF9330),
+}
+
+/**
+ * Stroop des couleurs : un nom de couleur écrit dans une autre encre ; toucher la couleur de
+ * l'encre, pas le mot. Toutes les [rounds] d'affilée. [choices] : les boutons, dans leur ordre ;
+ * [labelInks] : en Extrême, l'encre (trompeuse) du nom écrit sur chaque bouton.
+ */
+data class StroopQuiz(
+    val rounds: List<StroopRound>,
+    val choices: List<Ink>,
+    val buttons: StroopButtons,
+    val labelInks: List<Ink> = choices,
+) : Puzzle {
+    override val kind get() = PuzzleKind.STROOP
+    val streak: Int get() = rounds.size
+}
+
+/** Une manche : le mot [word] écrit à l'encre [ink] (toujours différente du mot). */
+data class StroopRound(val word: Ink, val ink: Ink) {
+    fun check(choice: Ink): Boolean = choice == ink
+}
+
 /** Tire des casse-têtes au hasard. [random] est injectable pour des tests reproductibles. */
 class PuzzleFactory(
     private val random: Random = Random.Default,
@@ -131,6 +188,9 @@ class PuzzleFactory(
         PuzzleKind.ANAGRAM -> anagram()
         PuzzleKind.FLAGS -> flagMatch()
         PuzzleKind.WORLD_MAP -> worldMap()
+        PuzzleKind.CAPITALS -> capitals()
+        PuzzleKind.CHRONOLOGY -> chronology()
+        PuzzleKind.STROOP -> stroop()
     }
 
     /**
@@ -260,6 +320,55 @@ class PuzzleFactory(
                 MapRound(target, (others + target).shuffled(random))
             },
         )
+    }
+
+    /**
+     * Pays et propositions tirés parmi tous ([Countries.ALL]), chacun avec la même chance, quel que
+     * soit le niveau (choix de Matthieu) : le niveau ne change que le nombre de pays et de propositions.
+     */
+    fun capitals(): CapitalQuiz {
+        val targets = Countries.ALL.shuffled(random).take(difficulty.capitalStreak)
+        return CapitalQuiz(
+            targets.map { target ->
+                val others = (Countries.ALL - target).shuffled(random).take(difficulty.capitalOptions - 1)
+                CapitalRound(target, (others + target).shuffled(random))
+            },
+        )
+    }
+
+    /** Événements espacés d'au moins [Difficulty.chronologyGapYears], jamais présentés dans l'ordre. */
+    fun chronology(): Chronology {
+        val gap = difficulty.chronologyGapYears
+        val picked = mutableListOf<HistoricEvent>()
+        for (e in HistoricEvents.ALL.shuffled(random)) {
+            if (picked.all { kotlin.math.abs(it.year - e.year) >= gap }) picked += e
+            if (picked.size == difficulty.chronologyEvents) break
+        }
+        var layout = picked.toList()
+        while (layout == picked.sortedBy { it.year }) layout = picked.shuffled(random)
+        return Chronology(layout)
+    }
+
+    /** Couleurs et boutons du niveau ; le mot n'est jamais écrit dans sa propre couleur. */
+    fun stroop(): StroopQuiz {
+        val colors = Ink.entries.take(difficulty.stroopColors)
+        val rounds = mutableListOf<StroopRound>()
+        while (rounds.size < difficulty.stroopRounds) {
+            val word = colors.random(random)
+            val ink = (colors - word).random(random)
+            // Jamais deux fois la même encre de suite : chaque manche demande un autre bouton.
+            if (rounds.lastOrNull()?.ink != ink) rounds += StroopRound(word, ink)
+        }
+        val choices = colors.shuffled(random)
+        val labelInks = if (difficulty.stroopButtons == StroopButtons.MISLEADING_NAMES) {
+            // Chaque nom est écrit dans une autre couleur que la sienne.
+            var inks = choices.shuffled(random)
+            while (inks.indices.any { inks[it] == choices[it] }) inks = choices.shuffled(random)
+            inks
+        } else {
+            choices
+        }
+        return StroopQuiz(rounds, choices, difficulty.stroopButtons, labelInks)
     }
 
     companion object {

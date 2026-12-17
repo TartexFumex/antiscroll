@@ -203,7 +203,7 @@ const val MINI_GAME_TEXT = "Pendant une pause ou au plafond du jour, réussis un
 fun dailyCapText(capMinutes: Int, bonusMs: Long): String =
     "Plafond du jour : $capMinutes min" + if (bonusMs > 0) " (+${formatGain(bonusMs)} gagnées)" else ""
 
-/** Nombre de mini-jeux cochés : « Tous » ou « 4 sur 7 ». */
+/** Nombre de mini-jeux cochés : « Tous » ou « 4 sur 10 ». */
 fun puzzleKindsText(kinds: Set<PuzzleKind>): String =
     if (kinds.size >= PuzzleKind.ALL.size) "Tous" else "${kinds.size} sur ${PuzzleKind.ALL.size}"
 

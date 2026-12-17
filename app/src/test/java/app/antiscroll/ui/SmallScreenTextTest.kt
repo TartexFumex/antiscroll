@@ -1,5 +1,7 @@
 package app.antiscroll.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -177,5 +179,77 @@ class SmallScreenTextTest {
         listOf(2, 1, 0).forEach { rule.onNodeWithTag("letter-$it").performScrollTo().performClick() }
         rule.onNodeWithTag("anagram-ok").performScrollTo().performClick()
         assertOnOneLine("Bravo !", "Rejouer", "Retour aux jeux")
+    }
+
+    /** Un élément [tag] est entier à l'écran (pas coupé en largeur ni en hauteur). */
+    private fun assertWhole(tag: String) {
+        val node = rule.onNodeWithTag(tag).performScrollTo().fetchSemanticsNode()
+        assertEquals("$tag coupé en hauteur", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+        assertEquals("$tag coupé en largeur", node.size.width.toFloat(), node.boundsInRoot.width, 1f)
+    }
+
+    @Test fun `extreme stroop names fit`() {
+        val p = PuzzleFactory(Random(3), Difficulty.EXTREME).stroop()
+        play(Difficulty.EXTREME, p)
+        assertOnOneLine(*app.antiscroll.core.puzzle.Ink.entries.map { it.word }.toTypedArray())
+        p.choices.forEach { assertWhole("ink-${it.name}") }
+    }
+
+    @Test fun `every capital fits without breaking a word`() {
+        val all = app.antiscroll.core.puzzle.Countries.ALL
+        val rounds = all.chunked(6).map { app.antiscroll.core.puzzle.CapitalRound(it.first(), it) }
+        play(Difficulty.EXTREME, app.antiscroll.core.puzzle.CapitalQuiz(rounds))
+        val broken = mutableListOf<String>()
+        rounds.forEach { round ->
+            round.options.forEach { assertWhole("capital-${it.code}") }
+            broken += brokenWords()
+            rule.onNodeWithTag("capital-${round.country.code}").performScrollTo().performClick()
+        }
+        assertTrue("Coupés au milieu d'un mot : $broken", broken.isEmpty())
+    }
+
+    @Test fun `chronology events fit, years shown`() {
+        val all = app.antiscroll.core.puzzle.HistoricEvents.ALL
+        val broken = mutableListOf<String>()
+        // Par lots de 5 (Extrême) ; 4 placés : leur année s'affiche et réduit la place du texte.
+        val batches = all.chunked(5).filter { it.size == 5 }
+        var batch by androidx.compose.runtime.mutableStateOf(batches.first())
+        rule.setContent {
+            androidx.compose.runtime.key(batch) {
+                PuzzleGameScreen({}, {}, PuzzleRules(Difficulty.EXTREME) { listOf(app.antiscroll.core.puzzle.Chronology(batch)) }, { 0L })
+            }
+        }
+        batches.forEach { events ->
+            batch = events
+            rule.waitForIdle()
+            events.forEach { assertWhole("event-${it.year}") }
+            events.sortedBy { it.year }.take(4).forEach { rule.onNodeWithTag("event-${it.year}").performScrollTo().performClick() }
+            events.forEach { assertWhole("event-${it.year}") }
+            broken += brokenWords()
+        }
+        assertTrue("Coupés au milieu d'un mot : $broken", broken.isEmpty())
+    }
+
+    /** Aucun texte à l'écran n'est coupé au milieu d'un mot (sauf après un trait d'union). */
+    private fun assertNoWordBroken() {
+        val broken = brokenWords()
+        assertTrue("Coupés au milieu d'un mot : $broken", broken.isEmpty())
+    }
+
+    private fun brokenWords(): List<String> {
+        val broken = mutableListOf<String>()
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction().not() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes().forEach { node ->
+                val results = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+                val layout = results.single()
+                val text = layout.layoutInput.text.text
+                (0 until layout.lineCount - 1).forEach { line ->
+                    val end = layout.getLineEnd(line)
+                    val before = text.getOrNull(end - 1)
+                    if (before != null && before.isLetter() && text.getOrNull(end)?.isLetter() == true) broken += text
+                }
+            }
+        return broken.distinct()
     }
 }

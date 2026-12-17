@@ -168,8 +168,9 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
 - Chaque fermeture hardcore (flux de vidéos courtes ou fil d'accueil) verrouille toutes les
   applis surveillées (`PuzzleLock`), après 1 s pour laisser passer les gestes BACK/HOME.
 - Tant que c'est verrouillé, ouvrir une appli surveillée affiche `PuzzleGameScreen` par-dessus.
-- Une série = casse-têtes de types différents tirés au hasard parmi 7 (calcul mental, suite
-  logique, mémoire de cases, nombres dans l'ordre, mot mélangé, pays et drapeaux, planisphère). Le niveau (`Difficulty`) fixe
+- Une série = casse-têtes de types différents tirés au hasard parmi 10 (calcul mental, suite
+  logique, mémoire de cases, nombres dans l'ordre, mot mélangé, pays et drapeaux, planisphère,
+  capitales, chronologie, Stroop des couleurs), limités aux jeux cochés dans Limites › Jeux. Le niveau (`Difficulty`) fixe
   leur nombre, le temps et la difficulté de chacun : Facile 3 en 1 min, Difficile 4 en 1 min,
   Extrême 5 en 45 s.
   Erreur ou temps écoulé : nouvelle série. Réussite : verrou levé, l'appli est utilisable.
@@ -177,11 +178,21 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
   drapeau ; trouver 2/3/4 pays d'affilée sur le planisphère (4, 4 puis 6 propositions, zoom
   auto sur les petits pays). Pays à trouver et propositions tirés parmi les 165 pays, tous
   équiprobables à tous les niveaux. Carte et drapeaux embarqués, sources et licences : `tools/geo/README.md`.
+- Capitales (`Capitals`, `ui/MoreGames.kt`) : un pays, sa capitale parmi 4/4/6 propositions,
+  2/3/4 pays d'affilée. Pays et propositions tirés parmi les 165 pays, tous équiprobables à
+  tous les niveaux (comme les jeux de géographie).
+- Chronologie (`HistoricEvents`) : toucher 3/4/5 événements du plus ancien au plus récent,
+  espacés d'au moins 100/30/10 ans ; l'année s'affiche une fois l'événement placé.
+- Stroop des couleurs : un nom de couleur écrit dans une autre encre, toucher l'encre.
+  3/4/5 manches d'affilée, 4/5/6 couleurs ; boutons pastilles (Facile), noms (Difficile),
+  noms écrits dans une couleur trompeuse (Extrême).
+- `WordSafeText` (`ui/GeoGames.kt`) réduit la police d'un nom de pays ou de capitale jusqu'à
+  ce qu'aucun mot ne soit coupé (testé sur 320 dp avec police à 150 %).
 - Le verrou vit dans le service (pas sauvegardé) : il saute si Android relance le service.
 
 ## Onglet Jeux (parties libres)
 
-- `ui/GamesScreen.kt` : choix du niveau, « Série au hasard » (parmi les 7 jeux, quels que soient
+- `ui/GamesScreen.kt` : choix du niveau, « Série au hasard » (parmi les 10 jeux, quels que soient
   les jeux cochés dans Limites) ou un seul défi d'un jeu choisi (`freePlayRules`). Temps du niveau.
 - Son niveau est `Settings.freePlayDifficulty` (clé `free_play_difficulty`), distinct de
   `puzzleDifficulty` : le changer ne touche pas au niveau des modes.
