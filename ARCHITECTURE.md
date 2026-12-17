@@ -173,7 +173,9 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
   capitales, chronologie, Stroop des couleurs), limités aux jeux cochés dans Limites › Jeux. Le niveau (`Difficulty`) fixe
   leur nombre, le temps et la difficulté de chacun : Facile 3 en 1 min, Difficile 4 en 1 min,
   Extrême 5 en 45 s.
-  Erreur ou temps écoulé : nouvelle série. Réussite : verrou levé, l'appli est utilisable.
+  Erreur : la bonne réponse s'affiche 2 s (`MISS_SHOW_MS`, « Raté. Japon : Tokyo. », cases
+  rallumées, bon drapeau sélectionné…), appuis ignorés, puis nouvelle série. Chaque jeu passe
+  sa correction à `onFailed(String)`. Temps écoulé : nouvelle série tout de suite. Réussite : verrou levé, l'appli est utilisable.
 - Jeux de géographie (`Countries`, `WorldMap`, `ui/GeoGames.kt`) : relier 3/4/5 pays à leur
   drapeau ; trouver 2/3/4 pays d'affilée sur le planisphère (4, 4 puis 6 propositions, zoom
   auto sur les petits pays). Pays à trouver et propositions tirés parmi les 165 pays, tous
@@ -182,8 +184,7 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
   2/3/4 pays d'affilée. Pays et propositions tirés parmi les 165 pays, tous équiprobables à
   tous les niveaux (comme les jeux de géographie).
 - Chronologie (`HistoricEvents`) : toucher 3/4/5 événements du plus ancien au plus récent,
-  espacés d'au moins 100/30/10 ans. L'année s'affiche dès qu'on touche un événement : bien
-  placé, il reste coché ; mal placé, son année reste 1,5 s en rouge puis la série repart.
+  espacés d'au moins 100/30/10 ans. L'année s'affiche dès qu'on touche un événement.
 - Stroop des couleurs : un nom de couleur écrit dans une autre encre, toucher l'encre.
   3/4/5 manches d'affilée, 4/5/6 couleurs ; boutons pastilles (Facile), noms (Difficile),
   noms écrits dans une couleur trompeuse (Extrême).

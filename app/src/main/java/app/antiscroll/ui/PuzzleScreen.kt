@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +66,12 @@ internal object GameColors {
     val line = Color(0xFF2C5B5B)
     val muted = Color(0xFFC9D3CF)
 }
+
+/** Après une erreur, temps d'affichage de la bonne réponse avant la nouvelle série. */
+const val MISS_SHOW_MS = 2_000L
+
+/** Texte et contour de ce qui est raté. */
+internal val MissColor = Color(0xFFFF8A80)
 
 /** Durée d'affichage des cases à retenir en Facile (Mémoire de cases). */
 val MEMORY_SHOW_MS = Difficulty.EASY.memoryShowMs
@@ -108,7 +115,17 @@ fun PuzzleGameScreen(
         }
     }
     val solved = { handle(rules.onSolved(series, clock())) }
-    val failed = { handle(rules.onFailed(series, clock())) }
+    // Erreur : la bonne réponse reste affichée MISS_SHOW_MS (pour progresser), puis nouvelle série.
+    // Liée à l'essai en cours : si le temps s'écoule entre-temps, elle disparaît avec lui.
+    var miss by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    val failed: (String) -> Unit = { correction -> if (miss == null) miss = series.attempt to correction }
+    LaunchedEffect(miss) {
+        val (attempt, _) = miss ?: return@LaunchedEffect
+        delay(MISS_SHOW_MS)
+        if (series.attempt == attempt) handle(rules.onFailed(series, clock()))
+        miss = null
+    }
+    val correction = miss?.takeIf { it.first == series.attempt }?.second
     val left = series.remainingMs(now)
 
     Column(
@@ -126,14 +143,17 @@ fun PuzzleGameScreen(
             }
             GameText(formatCountdown(left), size = 18.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("puzzle-timer"))
         }
-        lastFailure?.let {
+        if (correction != null) {
+            GameText("Raté. $correction", color = MissColor, size = 15.sp, weight = FontWeight.Bold, modifier = Modifier.testTag("puzzle-correction"))
+        } else lastFailure?.let {
             GameText(
                 if (it == SeriesStep.Reason.TIME_UP) "Temps écoulé : nouvelle série." else "Raté : nouvelle série.",
                 color = BlockColors.ring, size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.testTag("puzzle-restart"),
             )
         }
         // Défile sur les petits écrans ou avec une grande police : aucun bouton n'est coupé.
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.weight(1f)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Clé : chaque nouveau défi (ou nouvelle série) repart d'un état vierge.
             key(series.attempt, series.index) {
                 GameText(series.current.kind.title, size = 28.sp, weight = FontWeight.ExtraBold, modifier = Modifier.testTag("puzzle-title"))
@@ -149,6 +169,13 @@ fun PuzzleGameScreen(
                     is Chronology -> ChronologyGame(p, solved, failed)
                     is StroopQuiz -> StroopGame(p, solved, failed)
                 }
+            }
+        }
+            // Pendant l'affichage de la bonne réponse, les appuis sur le jeu sont ignorés.
+            if (correction != null) {
+                Box(Modifier.matchParentSize().testTag("puzzle-input-lock").pointerInput(Unit) {
+                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                })
             }
         }
         OutlinedButton(
@@ -226,14 +253,14 @@ internal fun Panel(content: @Composable () -> Unit) {
 /* ---------- 1. Calcul mental ---------- */
 
 @Composable
-private fun ArithmeticGame(p: Arithmetic, onSolved: () -> Unit, onFailed: () -> Unit) {
+private fun ArithmeticGame(p: Arithmetic, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     var input by remember { mutableStateOf("") }
     Instruction("Résous le calcul et valide.")
     Panel {
         GameText(p.question, size = 36.sp, weight = FontWeight.ExtraBold, align = TextAlign.Center, modifier = Modifier.testTag("arith-question"))
         AnswerBox(input)
     }
-    Keypad(input, { input = it }) { if (p.check(input)) onSolved() else onFailed() }
+    Keypad(input, { input = it }) { if (p.check(input)) onSolved() else onFailed("${p.question} = ${p.answer}") }
 }
 
 @Composable
@@ -261,7 +288,7 @@ private fun Keypad(input: String, onInput: (String) -> Unit, onOk: () -> Unit) {
 /* ---------- 2. Suite logique ---------- */
 
 @Composable
-private fun SequenceGame(p: NumberSequence, onSolved: () -> Unit, onFailed: () -> Unit) {
+private fun SequenceGame(p: NumberSequence, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     var input by remember { mutableStateOf("") }
     Instruction(if (p.freeInput) "Quel nombre vient ensuite ? Tape-le." else "Quel nombre vient ensuite ?")
     Panel {
@@ -272,10 +299,10 @@ private fun SequenceGame(p: NumberSequence, onSolved: () -> Unit, onFailed: () -
         if (p.freeInput) AnswerBox(input)
     }
     if (p.freeInput) {
-        Keypad(input, { input = it }) { if (p.check(input)) onSolved() else onFailed() }
+        Keypad(input, { input = it }) { if (p.check(input)) onSolved() else onFailed("Il fallait ${p.answer}.") }
     } else {
         TileGrid(p.options, 2) { o, m ->
-            Tile(o.toString(), "option-$o", m) { if (p.check(o)) onSolved() else onFailed() }
+            Tile(o.toString(), "option-$o", m) { if (p.check(o)) onSolved() else onFailed("Il fallait ${p.answer}.") }
         }
     }
 }
@@ -283,18 +310,20 @@ private fun SequenceGame(p: NumberSequence, onSolved: () -> Unit, onFailed: () -
 /* ---------- 3. Mémoire de cases ---------- */
 
 @Composable
-private fun MemoryGame(p: MemoryGrid, onSolved: () -> Unit, onFailed: () -> Unit, showMs: Long) {
+private fun MemoryGame(p: MemoryGrid, onSolved: () -> Unit, onFailed: (String) -> Unit, showMs: Long) {
     var showing by remember { mutableStateOf(true) }
     val tapped = remember { mutableStateListOf<Int>() }
+    /** Case éteinte touchée : on rallume les bonnes cases et on marque l'erreur d'une croix. */
+    var wrong by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) { delay(showMs); showing = false }
     Instruction(if (showing) "Retiens les cases allumées…" else "Touche les ${p.lit.size} cases qui étaient allumées.")
     TileGrid((0 until p.cells).toList(), p.columns) { i, m ->
-        val on = if (showing) i in p.lit else i in tapped
+        val on = if (showing || wrong != null) i in p.lit else i in tapped
         Box(
             m.aspectRatio(1f).testTag("cell-$i"),
         ) {
-            Tile("", "cell-btn-$i", Modifier.fillMaxSize(), on = on, enabled = !showing && i !in tapped) {
-                if (!p.isCorrectTap(i)) onFailed()
+            Tile(if (wrong == i) "✕" else "", "cell-btn-$i", Modifier.fillMaxSize(), on = on, enabled = !showing && i !in tapped) {
+                if (!p.isCorrectTap(i)) { wrong = i; onFailed("Les bonnes cases sont rallumées.") }
                 else {
                     tapped += i
                     if (p.isComplete(tapped.toSet())) onSolved()
@@ -307,7 +336,7 @@ private fun MemoryGame(p: MemoryGrid, onSolved: () -> Unit, onFailed: () -> Unit
 /* ---------- 4. Nombres dans l'ordre ---------- */
 
 @Composable
-private fun NumberOrderGame(p: NumberOrder, onSolved: () -> Unit, onFailed: () -> Unit) {
+private fun NumberOrderGame(p: NumberOrder, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     var done by remember { mutableIntStateOf(0) }
     Instruction(
         if (p.order.all { it.toIntOrNull() != null }) "Touche les nombres de 1 à ${p.count}, dans l'ordre."
@@ -317,7 +346,7 @@ private fun NumberOrderGame(p: NumberOrder, onSolved: () -> Unit, onFailed: () -
     TileGrid(p.layout, if (p.count > 12) 4 else 3) { label, m ->
         val tapped = p.order.indexOf(label) < done
         Tile(label, "num-$label", m, on = tapped, enabled = !tapped, size = 22.sp) {
-            if (!p.isCorrectTap(done, label)) onFailed()
+            if (!p.isCorrectTap(done, label)) onFailed("Il fallait toucher ${p.order[done]}.")
             else {
                 done++
                 if (done == p.count) onSolved()
@@ -329,7 +358,7 @@ private fun NumberOrderGame(p: NumberOrder, onSolved: () -> Unit, onFailed: () -
 /* ---------- 5. Mot mélangé ---------- */
 
 @Composable
-private fun AnagramGame(p: Anagram, onSolved: () -> Unit, onFailed: () -> Unit) {
+private fun AnagramGame(p: Anagram, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     /** Indices des lettres choisies, dans l'ordre. */
     val picked = remember { mutableStateListOf<Int>() }
     Instruction("Remets les lettres dans l'ordre pour retrouver le mot.")
@@ -350,7 +379,7 @@ private fun AnagramGame(p: Anagram, onSolved: () -> Unit, onFailed: () -> Unit) 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Tile("Effacer", "anagram-del", Modifier.weight(1f), size = 16.sp, enabled = picked.isNotEmpty()) { picked.removeAt(picked.lastIndex) }
         Tile("Valider", "anagram-ok", Modifier.weight(1f), on = picked.size == p.letters.size, size = 16.sp, enabled = picked.size == p.letters.size) {
-            if (p.check(picked.map { p.letters[it] }.joinToString("")))  onSolved() else onFailed()
+            if (p.check(picked.map { p.letters[it] }.joinToString("")))  onSolved() else onFailed("Le mot était ${p.word}.")
         }
     }
 }

@@ -16,7 +16,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,12 +37,11 @@ import app.antiscroll.core.puzzle.HistoricEvent
 import app.antiscroll.core.puzzle.Ink
 import app.antiscroll.core.puzzle.StroopButtons
 import app.antiscroll.core.puzzle.StroopQuiz
-import kotlinx.coroutines.delay
 
 /* ---------- 8. Capitales ---------- */
 
 @Composable
-internal fun CapitalsGame(p: CapitalQuiz, onSolved: () -> Unit, onFailed: () -> Unit) {
+internal fun CapitalsGame(p: CapitalQuiz, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     var round by remember { mutableIntStateOf(0) }
     val current = p.rounds[round]
     Instruction(if (p.streak > 1) "Quelle est sa capitale ? ${p.streak} à trouver d'affilée." else "Quelle est sa capitale ?")
@@ -56,7 +54,7 @@ internal fun CapitalsGame(p: CapitalQuiz, onSolved: () -> Unit, onFailed: () -> 
     }
     TileGrid(current.options, 2) { o, m ->
         NameTile(Capitals.of(o.code), "capital-${o.code}", m) {
-            if (!current.check(o)) onFailed()
+            if (!current.check(o)) onFailed("${current.country.name} : ${Capitals.of(current.country.code)}.")
             else if (round + 1 == p.streak) onSolved()
             else round++
         }
@@ -65,26 +63,14 @@ internal fun CapitalsGame(p: CapitalQuiz, onSolved: () -> Unit, onFailed: () -> 
 
 /* ---------- 9. Chronologie ---------- */
 
-/** Temps pendant lequel l'année d'un événement mal placé reste visible avant la nouvelle série. */
-internal const val CHRONO_MISS_SHOW_MS = 1_500L
-
-/** Bordure d'un événement mal placé. */
-private val MissColor = Color(0xFFFF8A80)
-
 @Composable
-internal fun ChronologyGame(p: Chronology, onSolved: () -> Unit, onFailed: () -> Unit) {
+internal fun ChronologyGame(p: Chronology, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     var done by remember { mutableIntStateOf(0) }
     /** Événement touché trop tôt : son année s'affiche un instant, puis la série repart. */
     var missed by remember { mutableStateOf<HistoricEvent?>(null) }
     val order = remember(p) { p.order }
-    LaunchedEffect(missed) {
-        if (missed != null) { delay(CHRONO_MISS_SHOW_MS); onFailed() }
-    }
     Instruction("Touche les événements du plus ancien au plus récent.")
-    GameText(
-        if (missed != null) "Raté : ce n'était pas le plus ancien." else "$done / ${p.count}",
-        color = if (missed != null) MissColor else GameColors.muted, size = 14.sp, modifier = Modifier.testTag("chrono-progress"),
-    )
+    GameText("$done / ${p.count}", color = GameColors.muted, size = 14.sp, modifier = Modifier.testTag("chrono-progress"))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         p.layout.forEach { e ->
             val rank = order.indexOf(e)
@@ -93,7 +79,11 @@ internal fun ChronologyGame(p: Chronology, onSolved: () -> Unit, onFailed: () ->
             Button(
                 onClick = {
                     if (missed != null) return@Button
-                    if (!p.isCorrectTap(done, e)) missed = e
+                    if (!p.isCorrectTap(done, e)) {
+                        missed = e
+                        val first = order[done]
+                        onFailed("Il fallait d'abord : ${first.label} (${first.yearText}).")
+                    }
                     else {
                         done++
                         if (done == p.count) onSolved()
@@ -136,7 +126,7 @@ private val Ink.color: Color get() = Color(argb)
 private val StroopPanel = Color(0xFF0A2526)
 
 @Composable
-internal fun StroopGame(p: StroopQuiz, onSolved: () -> Unit, onFailed: () -> Unit) {
+internal fun StroopGame(p: StroopQuiz, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     var round by remember { mutableIntStateOf(0) }
     val current = p.rounds[round]
     Instruction("Touche la couleur de l'encre, pas le mot.")
@@ -157,7 +147,7 @@ internal fun StroopGame(p: StroopQuiz, onSolved: () -> Unit, onFailed: () -> Uni
         val choice = p.choices[i]
         val pick: () -> Unit = {
             when {
-                !current.check(choice) -> onFailed()
+                !current.check(choice) -> onFailed("L'encre était ${current.ink.word}.")
                 round + 1 == p.streak -> onSolved()
                 else -> round++
             }
