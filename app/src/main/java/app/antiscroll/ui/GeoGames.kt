@@ -44,9 +44,14 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,7 +82,7 @@ internal object GeoAssets {
 
 /** Bouton portant un nom de pays : jusqu'à trois lignes, pour les noms longs et la grande police. */
 @Composable
-private fun NameTile(
+internal fun NameTile(
     name: String,
     tag: String,
     modifier: Modifier = Modifier,
@@ -99,11 +104,56 @@ private fun NameTile(
             disabledContentColor = BlockColors.ink.copy(alpha = .6f),
         ),
     ) {
-        Text(
-            // Coupure permise après un trait d'union (« Papouasie-|Nouvelle-|Guinée »), jamais au milieu d'un mot.
-            name.replace("-", "-\u200B"), fontSize = if (name.length > 14) 13.sp else 15.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope,
-            textAlign = TextAlign.Center, maxLines = 3, lineHeight = 17.sp,
+        WordSafeText(
+            name, sizes = if (name.length > 14) listOf(13.sp, 12.sp, 11.sp, 10.sp) else listOf(15.sp, 14.sp, 13.sp, 12.sp, 11.sp, 10.sp),
+            lineHeight = 17.sp, maxLines = 3,
         )
+    }
+}
+
+/**
+ * Texte centré qui ne coupe jamais un mot (« Amster-dam ») : prend la plus grande taille de [sizes]
+ * où chaque mot tient en largeur, compte tenu de la taille de police du téléphone.
+ * Coupure permise après un trait d'union (« Papouasie-|Nouvelle-|Guinée »).
+ */
+@Composable
+internal fun WordSafeText(
+    text: String,
+    sizes: List<TextUnit>,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    weight: FontWeight = FontWeight.ExtraBold,
+) {
+    val measurer = rememberTextMeasurer()
+    // Mots tels que coupés à l'écran : le trait d'union reste avec le mot qui le précède.
+    val words = remember(text) { text.split(Regex("(?<=-)|\\s+")).filter { it.isNotEmpty() } }
+    // Pas de BoxWithConstraints : les tuiles des drapeaux demandent des mesures intrinsèques.
+    // Un seul Text, dont la taille est choisie à la mesure ; elle ne change qu'avec la largeur dispo.
+    var size by remember(text) { mutableStateOf(sizes.first()) }
+    Layout(
+        content = {
+            Text(
+                text.replace("-", "-\u200B"), color = color, fontSize = size, fontWeight = weight, fontFamily = Manrope,
+                textAlign = TextAlign.Center, maxLines = maxLines,
+                lineHeight = if (lineHeight.isSpecified) lineHeight * (size.value / sizes.first().value) else lineHeight,
+            )
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        if (constraints.hasBoundedWidth) {
+            val fit = sizes.firstOrNull { s ->
+                words.all { w ->
+                    measurer.measure(w, TextStyle(fontSize = s, fontWeight = weight, fontFamily = Manrope), maxLines = 1, softWrap = false).size.width <= constraints.maxWidth * 0.94f
+                }
+            } ?: sizes.last()
+            if (fit != size) size = fit
+        }
+        val p = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val w = maxOf(p.width, constraints.minWidth)
+        val h = maxOf(p.height, constraints.minHeight)
+        layout(w, h) { p.place((w - p.width) / 2, (h - p.height) / 2) }
     }
 }
 

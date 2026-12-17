@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.sp
 import app.antiscroll.core.formatCountdown
 import app.antiscroll.core.puzzle.Anagram
 import app.antiscroll.core.puzzle.Arithmetic
+import app.antiscroll.core.puzzle.CapitalQuiz
+import app.antiscroll.core.puzzle.Chronology
+import app.antiscroll.core.puzzle.StroopQuiz
 import app.antiscroll.core.puzzle.Difficulty
 import app.antiscroll.core.puzzle.FlagMatch
 import app.antiscroll.core.puzzle.MemoryGrid
@@ -142,6 +145,9 @@ fun PuzzleGameScreen(
                     is Anagram -> AnagramGame(p, solved, failed)
                     is FlagMatch -> FlagMatchGame(p, solved, failed)
                     is WorldMapQuiz -> WorldMapGame(p, solved, failed)
+                    is CapitalQuiz -> CapitalsGame(p, solved, failed)
+                    is Chronology -> ChronologyGame(p, solved, failed)
+                    is StroopQuiz -> StroopGame(p, solved, failed)
                 }
             }
         }

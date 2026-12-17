@@ -10,6 +10,14 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.antiscroll.core.puzzle.Anagram
 import app.antiscroll.core.puzzle.Arithmetic
+import app.antiscroll.core.puzzle.CapitalQuiz
+import app.antiscroll.core.puzzle.CapitalRound
+import app.antiscroll.core.puzzle.Chronology
+import app.antiscroll.core.puzzle.HistoricEvent
+import app.antiscroll.core.puzzle.Ink
+import app.antiscroll.core.puzzle.StroopButtons
+import app.antiscroll.core.puzzle.StroopQuiz
+import app.antiscroll.core.puzzle.StroopRound
 import app.antiscroll.core.puzzle.Countries
 import app.antiscroll.core.puzzle.FlagMatch
 import app.antiscroll.core.puzzle.MapRound
@@ -239,5 +247,57 @@ class PuzzleScreenTest {
         tap("answer-US")
         rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Calcul mental")
+    }
+
+    private val capitals = CapitalQuiz(
+        listOf(
+            CapitalRound(c("JP"), listOf(c("CN"), c("JP"), c("KR"), c("TH"))),
+            CapitalRound(c("PE"), listOf(c("PE"), c("CL"), c("BO"), c("EC"))),
+        ),
+    )
+    private val bastille = HistoricEvent("Prise de la Bastille", 1789)
+    private val moon = HistoricEvent("Premiers pas sur la Lune", 1969)
+    private val rome = HistoricEvent("Fondation légendaire de Rome", -753)
+    private val chrono = Chronology(listOf(moon, rome, bastille))
+    private val stroop = StroopQuiz(
+        listOf(StroopRound(Ink.RED, Ink.BLUE), StroopRound(Ink.GREEN, Ink.RED)),
+        listOf(Ink.RED, Ink.BLUE, Ink.GREEN, Ink.YELLOW),
+        StroopButtons.SWATCHES,
+    )
+
+    @Test fun `capitals, chronology and stroop unlock`() {
+        start(listOf(capitals, chrono, stroop))
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Capitales")
+        rule.onNodeWithText("Japon").assertIsDisplayed()
+        rule.onNodeWithText("Tokyo").assertIsDisplayed()
+        tap("capital-JP")
+        rule.onNodeWithTag("capital-progress").assertTextEquals("1 / 2")
+        rule.onNodeWithText("Lima").performClick()
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Chronologie")
+        tap("event--753")
+        rule.onNodeWithText("1. −753").assertIsDisplayed()
+        tap("event-1789"); tap("event-1969")
+        rule.onNodeWithTag("puzzle-title").assertTextEquals("Stroop des couleurs")
+        rule.onNodeWithTag("stroop-word").assertTextEquals("ROUGE")
+        tap("ink-BLUE"); tap("ink-RED")
+        assertEquals(1, unlocked)
+    }
+
+    @Test fun `wrong capital restarts the series`() {
+        start(listOf(capitals, arithmetic, memory), listOf(arithmetic, memory, order))
+        tap("capital-CN")
+        rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
+    }
+
+    @Test fun `events out of order restart the series`() {
+        start(listOf(chrono, arithmetic, memory), listOf(arithmetic, memory, order))
+        tap("event-1789")
+        rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
+    }
+
+    @Test fun `touching the word instead of the ink fails`() {
+        start(listOf(stroop, arithmetic, memory), listOf(arithmetic, memory, order))
+        tap("ink-RED")
+        rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
     }
 }

@@ -216,7 +216,7 @@ class ScreensTest {
         rule.onNodeWithTag("game-ARITHMETIC").assertIsOn()
         rule.onNodeWithTag("game-FLAGS").performScrollTo().performClick()
         rule.onNodeWithTag("games-back").performScrollTo().performClick()
-        rule.onNodeWithText("2 sur 7").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("2 sur 10").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `games row sits under the game mode in hardcore`() {
@@ -225,7 +225,7 @@ class ScreensTest {
                 AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(Settings(hardcore = true, puzzleGame = true, puzzleKinds = setOf(PuzzleKind.MEMORY))) {} }
             }
         }
-        rule.onNodeWithText("1 sur 7").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("1 sur 10").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `block screen after countdown`() {
