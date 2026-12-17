@@ -275,7 +275,7 @@ class PuzzleScreenTest {
         rule.onNodeWithText("Lima").performClick()
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Chronologie")
         tap("event--753")
-        rule.onNodeWithText("1. −753").assertIsDisplayed()
+        rule.onNodeWithTag("year--753", useUnmergedTree = true).assertTextEquals("1. −753")
         tap("event-1789"); tap("event-1969")
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Stroop des couleurs")
         rule.onNodeWithTag("stroop-word").assertTextEquals("ROUGE")
@@ -289,9 +289,17 @@ class PuzzleScreenTest {
         rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
     }
 
-    @Test fun `events out of order restart the series`() {
+    @Test fun `events out of order show their year, then restart the series`() {
         start(listOf(chrono, arithmetic, memory), listOf(arithmetic, memory, order))
+        rule.mainClock.autoAdvance = false
         tap("event-1789")
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag("year-1789", useUnmergedTree = true).assertTextEquals("1789")
+        rule.onNodeWithTag("puzzle-restart").assertDoesNotExist()
+        // Autre appui pendant l'affichage : ignoré.
+        tap("event--753")
+        rule.onNodeWithTag("year--753", useUnmergedTree = true).assertDoesNotExist()
+        rule.mainClock.advanceTimeBy(CHRONO_MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
     }
 

@@ -182,7 +182,8 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
   2/3/4 pays d'affilée. Pays et propositions tirés parmi les 165 pays, tous équiprobables à
   tous les niveaux (comme les jeux de géographie).
 - Chronologie (`HistoricEvents`) : toucher 3/4/5 événements du plus ancien au plus récent,
-  espacés d'au moins 100/30/10 ans ; l'année s'affiche une fois l'événement placé.
+  espacés d'au moins 100/30/10 ans. L'année s'affiche dès qu'on touche un événement : bien
+  placé, il reste coché ; mal placé, son année reste 1,5 s en rouge puis la série repart.
 - Stroop des couleurs : un nom de couleur écrit dans une autre encre, toucher l'encre.
   3/4/5 manches d'affilée, 4/5/6 couleurs ; boutons pastilles (Facile), noms (Difficile),
   noms écrits dans une couleur trompeuse (Extrême).
