@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import app.antiscroll.core.puzzle.CapitalQuiz
 import app.antiscroll.core.puzzle.Capitals
 import app.antiscroll.core.puzzle.Chronology
+import app.antiscroll.core.puzzle.HistoricEvent
 import app.antiscroll.core.puzzle.Ink
 import app.antiscroll.core.puzzle.StroopButtons
 import app.antiscroll.core.puzzle.StroopQuiz
@@ -39,7 +41,7 @@ import app.antiscroll.core.puzzle.StroopQuiz
 /* ---------- 8. Capitales ---------- */
 
 @Composable
-internal fun CapitalsGame(p: CapitalQuiz, onSolved: () -> Unit, onFailed: () -> Unit) {
+internal fun CapitalsGame(p: CapitalQuiz, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     var round by remember { mutableIntStateOf(0) }
     val current = p.rounds[round]
     Instruction(if (p.streak > 1) "Quelle est sa capitale ? ${p.streak} à trouver d'affilée." else "Quelle est sa capitale ?")
@@ -52,7 +54,7 @@ internal fun CapitalsGame(p: CapitalQuiz, onSolved: () -> Unit, onFailed: () -> 
     }
     TileGrid(current.options, 2) { o, m ->
         NameTile(Capitals.of(o.code), "capital-${o.code}", m) {
-            if (!current.check(o)) onFailed()
+            if (!current.check(o)) onFailed("${current.country.name} : ${Capitals.of(current.country.code)}.")
             else if (round + 1 == p.streak) onSolved()
             else round++
         }
@@ -62,8 +64,10 @@ internal fun CapitalsGame(p: CapitalQuiz, onSolved: () -> Unit, onFailed: () -> 
 /* ---------- 9. Chronologie ---------- */
 
 @Composable
-internal fun ChronologyGame(p: Chronology, onSolved: () -> Unit, onFailed: () -> Unit) {
+internal fun ChronologyGame(p: Chronology, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     var done by remember { mutableIntStateOf(0) }
+    /** Événement touché trop tôt : son année s'affiche un instant, puis la série repart. */
+    var missed by remember { mutableStateOf<HistoricEvent?>(null) }
     val order = remember(p) { p.order }
     Instruction("Touche les événements du plus ancien au plus récent.")
     GameText("$done / ${p.count}", color = GameColors.muted, size = 14.sp, modifier = Modifier.testTag("chrono-progress"))
@@ -71,9 +75,15 @@ internal fun ChronologyGame(p: Chronology, onSolved: () -> Unit, onFailed: () ->
         p.layout.forEach { e ->
             val rank = order.indexOf(e)
             val placed = rank < done
+            val miss = missed == e
             Button(
                 onClick = {
-                    if (!p.isCorrectTap(done, e)) onFailed()
+                    if (missed != null) return@Button
+                    if (!p.isCorrectTap(done, e)) {
+                        missed = e
+                        val first = order[done]
+                        onFailed("Il fallait d'abord : ${first.label} (${first.yearText}).")
+                    }
                     else {
                         done++
                         if (done == p.count) onSolved()
@@ -83,7 +93,7 @@ internal fun ChronologyGame(p: Chronology, onSolved: () -> Unit, onFailed: () ->
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("event-${e.year}"),
                 shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                border = BorderStroke(1.dp, if (placed) BlockColors.ring else GameColors.line),
+                border = BorderStroke(if (miss) 3.dp else 1.dp, if (miss) MissColor else if (placed) BlockColors.ring else GameColors.line),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = GameColors.tile,
                     contentColor = BlockColors.ink,
@@ -91,11 +101,16 @@ internal fun ChronologyGame(p: Chronology, onSolved: () -> Unit, onFailed: () ->
                     disabledContentColor = BlockColors.background,
                 ),
             ) {
-                // Une fois placé : son rang et son année, sous le texte (qui garde toute la largeur).
+                // Dès qu'il est touché : son année (et son rang s'il est bien placé), sous le texte.
                 Column(Modifier.fillMaxWidth()) {
                     Text(e.label, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Manrope, lineHeight = 19.sp)
-                    if (placed) {
-                        Text("${rank + 1}. ${e.yearText}", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, maxLines = 1, softWrap = false)
+                    if (placed || miss) {
+                        Text(
+                            if (placed) "${rank + 1}. ${e.yearText}" else e.yearText,
+                            color = if (miss) MissColor else Color.Unspecified,
+                            fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, maxLines = 1, softWrap = false,
+                            modifier = Modifier.testTag("year-${e.year}"),
+                        )
                     }
                 }
             }
@@ -111,7 +126,7 @@ private val Ink.color: Color get() = Color(argb)
 private val StroopPanel = Color(0xFF0A2526)
 
 @Composable
-internal fun StroopGame(p: StroopQuiz, onSolved: () -> Unit, onFailed: () -> Unit) {
+internal fun StroopGame(p: StroopQuiz, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     var round by remember { mutableIntStateOf(0) }
     val current = p.rounds[round]
     Instruction("Touche la couleur de l'encre, pas le mot.")
@@ -132,7 +147,7 @@ internal fun StroopGame(p: StroopQuiz, onSolved: () -> Unit, onFailed: () -> Uni
         val choice = p.choices[i]
         val pick: () -> Unit = {
             when {
-                !current.check(choice) -> onFailed()
+                !current.check(choice) -> onFailed("L'encre était ${current.ink.word}.")
                 round + 1 == p.streak -> onSolved()
                 else -> round++
             }

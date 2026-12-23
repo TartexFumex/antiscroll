@@ -160,7 +160,7 @@ internal fun WordSafeText(
 /* ---------- 6. Pays et drapeaux ---------- */
 
 @Composable
-internal fun FlagMatchGame(p: FlagMatch, onSolved: () -> Unit, onFailed: () -> Unit) {
+internal fun FlagMatchGame(p: FlagMatch, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     val context = LocalContext.current
     val flags = remember(p) { p.flags.associate { it.code to GeoAssets.flag(context, it.code) } }
     val matched = remember { mutableStateListOf<String>() }
@@ -172,7 +172,12 @@ internal fun FlagMatchGame(p: FlagMatch, onSolved: () -> Unit, onFailed: () -> U
         val f = flag ?: return
         country = null
         flag = null
-        if (!p.isMatch(c, f)) return onFailed()
+        if (!p.isMatch(c, f)) {
+            // On montre la bonne paire : le pays touché et son drapeau, sélectionnés.
+            country = c
+            flag = p.flags.first { p.isMatch(c, it) }
+            return onFailed("Le bon drapeau de ${c.name} est sélectionné.")
+        }
         matched += c.code
         if (matched.size == p.size) onSolved()
     }
@@ -227,7 +232,7 @@ private fun FlagTile(image: ImageBitmap?, code: String, modifier: Modifier, sele
 /* ---------- 7. Planisphère ---------- */
 
 @Composable
-internal fun WorldMapGame(p: WorldMapQuiz, onSolved: () -> Unit, onFailed: () -> Unit) {
+internal fun WorldMapGame(p: WorldMapQuiz, onSolved: () -> Unit, onFailed: (String) -> Unit) {
     val context = LocalContext.current
     val map = remember { runCatching { GeoAssets.map(context) }.getOrNull() }
     var round by remember { mutableIntStateOf(0) }
@@ -238,7 +243,7 @@ internal fun WorldMapGame(p: WorldMapQuiz, onSolved: () -> Unit, onFailed: () ->
     if (map != null) WorldMapView(map, current.target.code)
     TileGrid(current.options, 2) { o, m ->
         NameTile(o.name, "answer-${o.code}", m) {
-            if (!current.check(o)) onFailed()
+            if (!current.check(o)) onFailed("C'était : ${current.target.name}.")
             else if (round + 1 == p.streak) onSolved()
             else round++
         }

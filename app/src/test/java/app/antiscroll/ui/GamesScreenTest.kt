@@ -84,6 +84,7 @@ class GamesScreenTest {
         var exited = false
         startFreePlay { exited = true }
         answer("4")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
         assertTrue(!exited)
     }

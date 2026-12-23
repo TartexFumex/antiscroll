@@ -109,6 +109,7 @@ class PuzzleScreenTest {
         start(listOf(arithmetic, sequence, memory), listOf(order, anagram, sequence))
         solveArithmetic()
         tap("option-36")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithText("Raté : nouvelle série.").assertIsDisplayed()
         rule.onNodeWithTag("puzzle-step").assertTextEquals("Défi 1 / 3")
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Nombres dans l'ordre")
@@ -119,10 +120,19 @@ class PuzzleScreenTest {
         start(listOf(memory, order, arithmetic), listOf(order, arithmetic, memory), listOf(arithmetic, memory, order), listOf(sequence, memory, order))
         rule.mainClock.advanceTimeBy(MEMORY_SHOW_MS + 100)
         tap("cell-btn-0") // éteinte
+        rule.onNodeWithTag("puzzle-correction").assertTextEquals("Raté. Les bonnes cases sont rallumées.")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Nombres dans l'ordre")
         tap("num-2") // 1 attendu
+        rule.onNodeWithTag("puzzle-correction").assertTextEquals("Raté. Il fallait toucher 1.")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Calcul mental")
         tap("key-8"); tap("key-4"); tap("key-ok")
+        rule.onNodeWithTag("puzzle-correction").assertTextEquals("Raté. 47 + 38 = 85")
+        // Pendant l'affichage de la correction, le jeu ne répond plus.
+        tap("key-8")
+        rule.onNodeWithTag("arith-input").assertTextEquals("84")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Suite logique")
         assertEquals(0, unlocked)
     }
@@ -200,12 +210,14 @@ class PuzzleScreenTest {
         startLevel(d, listOf(NumberSequence(listOf(2, 4, 6, 8), 10, emptyList()), arithmetic, memory, order))
         rule.onNodeWithTag("puzzle-step").assertTextEquals("Défi 1 / 4")
         tap("key-1"); tap("key-2"); tap("key-ok")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithText("Raté : nouvelle série.").assertIsDisplayed()
     }
 
     @Test fun `letters out of order fail the extreme order puzzle`() {
         startLevel(app.antiscroll.core.puzzle.Difficulty.EXTREME, listOf(NumberOrder(listOf("1", "A", "2"), listOf("2", "A", "1")), arithmetic, memory, sequence, anagram))
         tap("num-1"); tap("num-2")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithText("Raté : nouvelle série.").assertIsDisplayed()
     }
 
@@ -237,6 +249,7 @@ class PuzzleScreenTest {
     @Test fun `wrong flag restarts the series`() {
         start(listOf(flags, quiz, arithmetic), listOf(arithmetic, memory, order))
         tap("country-FR"); tap("flag-JP")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Calcul mental")
     }
@@ -245,6 +258,7 @@ class PuzzleScreenTest {
         start(listOf(quiz, flags, arithmetic), listOf(arithmetic, memory, order))
         tap("answer-IT")
         tap("answer-US")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Calcul mental")
     }
@@ -275,7 +289,7 @@ class PuzzleScreenTest {
         rule.onNodeWithText("Lima").performClick()
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Chronologie")
         tap("event--753")
-        rule.onNodeWithText("1. −753").assertIsDisplayed()
+        rule.onNodeWithTag("year--753", useUnmergedTree = true).assertTextEquals("1. −753")
         tap("event-1789"); tap("event-1969")
         rule.onNodeWithTag("puzzle-title").assertTextEquals("Stroop des couleurs")
         rule.onNodeWithTag("stroop-word").assertTextEquals("ROUGE")
@@ -286,18 +300,29 @@ class PuzzleScreenTest {
     @Test fun `wrong capital restarts the series`() {
         start(listOf(capitals, arithmetic, memory), listOf(arithmetic, memory, order))
         tap("capital-CN")
+        rule.onNodeWithTag("puzzle-correction").assertTextEquals("Raté. Japon : Tokyo.")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
     }
 
-    @Test fun `events out of order restart the series`() {
+    @Test fun `events out of order show their year, then restart the series`() {
         start(listOf(chrono, arithmetic, memory), listOf(arithmetic, memory, order))
+        rule.mainClock.autoAdvance = false
         tap("event-1789")
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag("year-1789", useUnmergedTree = true).assertTextEquals("1789")
+        rule.onNodeWithTag("puzzle-restart").assertDoesNotExist()
+        // Autre appui pendant l'affichage : ignoré.
+        tap("event--753")
+        rule.onNodeWithTag("year--753", useUnmergedTree = true).assertDoesNotExist()
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
     }
 
     @Test fun `touching the word instead of the ink fails`() {
         start(listOf(stroop, arithmetic, memory), listOf(arithmetic, memory, order))
         tap("ink-RED")
+        rule.mainClock.advanceTimeBy(MISS_SHOW_MS + 100)
         rule.onNodeWithTag("puzzle-restart").assertIsDisplayed()
     }
 }
