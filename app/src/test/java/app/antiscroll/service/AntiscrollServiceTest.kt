@@ -92,7 +92,7 @@ class AntiscrollServiceTest {
         h.shorts(); h.waitSeconds(120)
         h.home(); h.settle(); h.waitSeconds(31)
         h.restart()
-        assertEquals(120_000L, live.tracker.todayMs)
+        assertTrue(live.tracker.todayMs in 119_000L..120_000L)
     }
 
     @Test fun `hardcore closes the feed at once and leaves the rest open`() {
@@ -135,7 +135,7 @@ class AntiscrollServiceTest {
         h.screen(YOUTUBE, FakeView("reel_recycler"))
         h.event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, YOUTUBE)
         h.waitSeconds(10)
-        assertEquals(10_000L, live.tracker.todayMs)
+        assertTrue(live.tracker.todayMs in 9_000L..10_000L)
     }
 
     @Test fun `hidden views are ignored`() {

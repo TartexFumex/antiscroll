@@ -98,17 +98,21 @@ class SmallScreenTextTest {
         assertOnOneLine("Effacer", "Valider", "T", "N")
     }
 
-    @Test fun `block screen with mini game fits and scrolls`() {
+    @Test fun `block screen with mini game fits and scrolls`() = blockScreenFits(BlockReason.SESSION_LIMIT, "5:00")
+
+    @Test fun `daily cap screen with mini game fits and scrolls`() = blockScreenFits(BlockReason.DAILY_CAP, "Demain")
+
+    private fun blockScreenFits(reason: BlockReason, ring: String) {
         var played = false
         rule.mainClock.autoAdvance = false
         rule.setContent {
             BlockScreen(
-                5 * 60_000L, BlockReason.DAILY_CAP, MonitoredApp.INSTAGRAM, 60 * 60_000L, {}, clock = { 0L },
+                5 * 60_000L, reason, MonitoredApp.INSTAGRAM, 60 * 60_000L, {}, clock = { 0L },
                 miniGameText = "Réussis le mini-jeu pour gagner un peu de temps.", onMiniGame = { played = true },
                 notice = "Bravo, tu as gagné un peu de temps.",
             )
         }
-        assertOnOneLine("Mini-jeu", "Retour à l'accueil", "5:00")
+        assertOnOneLine("Mini-jeu", "Retour à l'accueil", ring)
         // L'écran défile : après un glissement vers le haut, les deux boutons sont entiers à l'écran.
         // (Horloge figée à cause du compte à rebours : on fait avancer les images à la main.)
         rule.onRoot().performTouchInput { swipeUp() }

@@ -331,4 +331,13 @@ class ScreensTest {
         paused = false
         rule.onAllNodesWithText(PAUSED_TEXT).assertCountEquals(0)
     }
+
+    @Test fun `daily cap screen says tomorrow, without a countdown`() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { BlockScreen(9 * 60 * MINUTE, BlockReason.DAILY_CAP, MonitoredApp.YOUTUBE, 60 * MINUTE, {}, clock = { 0L }) }
+        rule.onNodeWithText("Demain").assertIsDisplayed()
+        rule.onNodeWithText("C'est fini pour aujourd'hui. Le reste de l'appli YouTube reste ouvert.").assertExists()
+        rule.onAllNodesWithText("540:00").assertCountEquals(0)
+        assertEquals("C'est fini pour aujourd'hui. Rendez-vous demain.", capText(MonitoredApp.TIKTOK))
+    }
 }

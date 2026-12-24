@@ -19,6 +19,7 @@ import app.antiscroll.ui.PuzzleGameScreen
 class BlockOverlay(private val service: AccessibilityService, private val onMiniGameWon: () -> Unit) {
     private val window = OverlayWindow(service)
     private var shownUntil: Long? = null
+    private var inGame = false
     /** Dernier écran de blocage demandé, pour y revenir depuis le mini-jeu. */
     private var lastBlock: BlockContent? = null
 
@@ -36,6 +37,8 @@ class BlockOverlay(private val service: AccessibilityService, private val onMini
     )
 
     val isShowing get() = window.isShowing
+    /** Un mini-jeu est en cours dans la fenêtre. */
+    val isPlaying get() = window.isShowing && inGame
     /** Écran de blocage affiché (ou sous le mini-jeu), null si rien n'est affiché. */
     val current: BlockContent? get() = lastBlock
 
@@ -44,6 +47,7 @@ class BlockOverlay(private val service: AccessibilityService, private val onMini
         if (!force && window.isShowing && shownUntil == content.untilMs) return
         shownUntil = content.untilMs
         lastBlock = content
+        inGame = false
         window.show(onBack = ::goHome) {
             BlockScreen(
                 untilMs = content.untilMs,
@@ -61,6 +65,7 @@ class BlockOverlay(private val service: AccessibilityService, private val onMini
 
     private fun showGame(content: BlockContent) {
         val back = { lastBlock?.let { show(it, force = true) } ?: Unit }
+        inGame = true
         window.show(onBack = back) {
             PuzzleGameScreen(
                 rules = PuzzleRules(content.difficulty, content.kinds),
