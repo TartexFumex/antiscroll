@@ -14,6 +14,7 @@ enum class PuzzleKind(val title: String) {
     CAPITALS("Capitales"),
     CHRONOLOGY("Chronologie"),
     STROOP("Stroop des couleurs"),
+    GREEN_LIGHT("Feu vert"),
     ;
 
     companion object {
@@ -174,6 +175,27 @@ data class StroopRound(val word: Ink, val ink: Ink) {
     fun check(choice: Ink): Boolean = choice == ink
 }
 
+/** Couleurs du Feu vert (ARGB). Le symbole double la couleur, pour les daltoniens. */
+enum class Light(val label: String, val symbol: String, val argb: Long) {
+    GREEN("Vert", "✓", 0xFF4CD07D),
+    RED("Rouge", "✕", 0xFFFF5A5F),
+    ORANGE("Orange", "!", 0xFFFF9330),
+}
+
+/** Un allumage du rond : gris pendant [delayMs], puis [light]. */
+data class LightSignal(val light: Light, val delayMs: Long)
+
+/**
+ * Feu vert : toucher le rond moins de [windowMs] après qu'il passe au vert, et jamais quand il est
+ * gris ou d'une autre couleur. Tous les [signals] d'affilée ; le dernier est toujours vert.
+ */
+data class GreenLight(val signals: List<LightSignal>, val windowMs: Long) : Puzzle {
+    override val kind get() = PuzzleKind.GREEN_LIGHT
+    val greens: Int get() = signals.count { it.light == Light.GREEN }
+    /** Couleurs pièges de la partie, sans doublon. */
+    val traps: List<Light> get() = Light.entries.filter { l -> l != Light.GREEN && signals.any { it.light == l } }
+}
+
 /** Tire des casse-têtes au hasard. [random] est injectable pour des tests reproductibles. */
 class PuzzleFactory(
     private val random: Random = Random.Default,
@@ -191,6 +213,7 @@ class PuzzleFactory(
         PuzzleKind.CAPITALS -> capitals()
         PuzzleKind.CHRONOLOGY -> chronology()
         PuzzleKind.STROOP -> stroop()
+        PuzzleKind.GREEN_LIGHT -> greenLight()
     }
 
     /**
@@ -369,6 +392,13 @@ class PuzzleFactory(
             choices
         }
         return StroopQuiz(rounds, choices, difficulty.stroopButtons, labelInks)
+    }
+
+    /** Verts et pièges mélangés, chacun après une attente au hasard ; finit par un vert (un piège final ne servirait à rien). */
+    fun greenLight(): GreenLight {
+        val lights = (List(difficulty.lightGreens - 1) { Light.GREEN } + difficulty.lightTraps).shuffled(random) + Light.GREEN
+        val signals = lights.map { LightSignal(it, difficulty.lightDelayMs.random(random)) }
+        return GreenLight(signals, difficulty.lightWindowMs)
     }
 
     companion object {
