@@ -44,6 +44,17 @@ data class Settings(
         feedScrollBudgetMs = feedScrollSeconds * Limits.SECOND,
     )
 
+    /**
+     * Réglages appliqués pendant une pause commencée avec les réglages [atStart] : ce qui la
+     * lèverait (décocher une appli, passer en hardcore, changer le plafond du jour) attend sa fin.
+     * Le reste, et cocher une appli de plus, s'applique tout de suite.
+     */
+    fun heldDuringPause(atStart: Settings): Settings = copy(
+        enabledApps = enabledApps + atStart.enabledApps,
+        hardcore = atStart.hardcore,
+        dailyCapMinutes = atStart.dailyCapMinutes,
+    )
+
     companion object {
         val COOLDOWN_CHOICES = listOf(2, 5, 15, 30)
         val FEED_SCROLL_CHOICES = listOf(15, 30, 60, 120, 300)

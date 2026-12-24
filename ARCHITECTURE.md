@@ -38,7 +38,7 @@ l'état en direct par `LiveStatus`, un simple objet en mémoire.
 **Règle de conception** : toute décision va dans `core/`, avec l'heure passée en paramètre
 (`nowMs`). Le service ne fait que traduire les événements Android en appels à `core/` puis
 exécuter le résultat. C'est ce qui rend le comportement testable sans téléphone. Le service
-lui-même n'a pas de tests automatisés : gardez-le aussi mince que possible.
+est testé de bout en bout avec un écran simulé (`service/ServiceHarness`) : gardez-le aussi mince que possible.
 
 ## Fichiers clés
 
@@ -51,7 +51,7 @@ lui-même n'a pas de tests automatisés : gardez-le aussi mince que possible.
 | `core/SessionTracker.kt` | compte le temps, décide alerte / blocage / fermeture (`Action`) |
 | `core/EjectSequencer.kt` | séquence de gestes pour fermer un flux (BACK puis HOME) |
 | `core/FeedScrollMeter.kt` | mode hardcore : budget de scroll du fil d'accueil |
-| `core/puzzle/` | mode jeu : les 5 casse-têtes (`Puzzles.kt`), règles d'une série (`PuzzleSeries.kt`), verrou des applis (`PuzzleLock.kt`) |
+| `core/puzzle/` | mode jeu : les casse-têtes (`Puzzles.kt`), règles d'une série (`PuzzleSeries.kt`), verrou des applis (`PuzzleLock.kt`) |
 | `core/Limits.kt` | durées et réglages utilisés par le tracker |
 | `core/DayStats.kt` | statistiques d'une journée, encodage pour le stockage, historique 30 jours, vue « aujourd'hui » de l'accueil |
 | `core/UpdateCheck.kt`, `core/UpdateController.kt` | comparaison de versions, machine à états de la mise à jour |
@@ -123,7 +123,10 @@ alerte à 80 %.
   400 ms plus tard, puis affiche l'écran de blocage 300 ms après** (`EjectSequencer.onBlock`).
   Afficher le blocage directement, ou faire HOME seul, laisse YouTube passer la vidéo en
   incrustation (popup) par-dessus l'écran d'accueil.
-- Pendant la pause, toute réouverture du flux réaffiche l'écran de blocage.
+- Pendant la pause, toute réouverture d'une appli surveillée réaffiche l'écran de blocage.
+- La pause est enregistrée (`SavedPause`, clé `pause` du DataStore `stats`) : elle reprend si Android
+  relance le service. Décocher une appli, passer en hardcore ou changer le plafond du jour pendant
+  une pause ne s'applique qu'à sa fin (`Settings.heldDuringPause`) ; un message le dit dans Apps et Limites.
 - **Mini-jeux** : l'écran de blocage a un bouton « Mini-jeu » qui ouvre `PuzzleGameScreen` dans la
   même fenêtre (mêmes casse-têtes et même niveau `Difficulty` que le mode jeu hardcore, réglé
   dans Limites). « Retour à la pause » ou la touche retour revient au blocage. Série réussie :
@@ -233,10 +236,11 @@ installées ne verront plus les nouvelles versions.
 | `core/*Test.kt` | logique pure, horloge simulée : détection, sessions, hardcore, vidéos envoyées, mises à jour |
 | `data/SettingsTest.kt` | conversion `Settings` → `Limits` |
 | `core/puzzle/*Test.kt` | génération des casse-têtes sur 500 tirages, règles de série, verrou |
-| `ui/PuzzleScreenTest.kt` | les 5 casse-têtes joués au doigt, erreur, minute écoulée |
+| `service/*Test.kt` | le vrai service sous Robolectric : écran et horloge simulés → gestes et écran de blocage |
+| `ui/PuzzleScreenTest.kt` | les casse-têtes joués au doigt, erreur, minute écoulée |
 | `ui/ScreensTest.kt`, `ui/UpdateBannerTest.kt` | écrans Compose rendus avec Robolectric (pas de téléphone) |
 
-Non couvert : `AntiscrollService`, `BlockOverlay`, `GithubUpdates` et le vrai comportement de
+Non couvert : `GithubUpdates` et le vrai comportement de
 YouTube / Instagram. Ces parties se vérifient sur un téléphone.
 
 ## Limites connues et dette

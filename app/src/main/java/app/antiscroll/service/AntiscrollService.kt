@@ -18,6 +18,7 @@ import app.antiscroll.core.GlobalStep
 import app.antiscroll.core.Limits
 import app.antiscroll.core.MiniGameReward
 import app.antiscroll.core.MonitoredApp
+import app.antiscroll.core.SavedPause
 import app.antiscroll.core.ScreenSnapshot
 import app.antiscroll.core.SessionTracker
 import app.antiscroll.core.SharedFeedGate
@@ -66,7 +67,10 @@ open class AntiscrollService : AccessibilityService() {
     private lateinit var notifier: Notifier
     private lateinit var stats: StatsRepository
 
+    /** Réglages appliqués ; en retard sur [wantedSettings] pendant une pause (voir [refreshSettings]). */
     private var settings = Settings()
+    /** Réglages choisis dans l'appli, null tant qu'ils ne sont pas lus. */
+    private var wantedSettings: Settings? = null
     /** Dernière détection : flux de vidéos courtes, autre écran d'une appli surveillée, ou rien. */
     private var current: Detection = Detection.Ignored
     /** Ids de l'écran affiché, pour savoir si un défilement est du scroll de fil. */
@@ -76,6 +80,7 @@ open class AntiscrollService : AccessibilityService() {
     /** Dernière appli au premier plan (hors volet des notifications), pour repérer une réouverture. */
     private var foregroundPkg: String? = null
     private var lastSaved: DayStats? = null
+    private var lastSavedPause: SavedPause? = null
 
     override fun onServiceConnected() {
         overlay = BlockOverlay(this, onMiniGameWon = ::onMiniGameWon)
@@ -86,6 +91,10 @@ open class AntiscrollService : AccessibilityService() {
         // Reprend les compteurs du jour (le service peut être tué et relancé par Android).
         scope.launch {
             stats.day(today())?.let { tracker.restore(it, now()) }
+            stats.pause()?.let {
+                lastSavedPause = it
+                tracker.restorePause(it, now())
+            }
             LiveStatus.set { it.copy(tracker = tracker.state) }
         }
         // Sauvegarde régulière des stats du jour (seulement si elles ont changé).
@@ -97,19 +106,33 @@ open class AntiscrollService : AccessibilityService() {
         }
         scope.launch {
             SettingsRepository(applicationContext).settings.collect {
-                settings = it
-                val limits = it.toLimits()
-                tracker.limits = limits
-                feedMeter.budgetMs = limits.feedScrollBudgetMs
+                val first = wantedSettings == null
+                wantedSettings = it
+                refreshSettings(first)
             }
         }
         // Le temps passe aussi quand on regarde une vidéo sans scroller : on compte chaque seconde.
         scope.launch {
             while (true) {
                 delay(Limits.SECOND)
+                refreshSettings()
                 if (current is Detection.ShortFeed || overlay.isShowing) apply(tracker.update(now(), current))
             }
         }
+    }
+
+    /**
+     * Applique les réglages choisis. Pendant une pause, ceux qui la lèveraient sont retenus
+     * jusqu'à sa fin ([Settings.heldDuringPause]) ; [first] : premiers réglages lus, rien à retenir.
+     */
+    private fun refreshSettings(first: Boolean = false) {
+        val wanted = wantedSettings ?: return
+        val applied = if (!first && tracker.isPaused(now())) wanted.heldDuringPause(settings) else wanted
+        if (!first && applied == settings) return
+        settings = applied
+        val limits = applied.toLimits()
+        tracker.limits = limits
+        feedMeter.budgetMs = limits.feedScrollBudgetMs
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -127,6 +150,7 @@ open class AntiscrollService : AccessibilityService() {
         val t = now()
         if (!force && t - lastScanAt < SCAN_THROTTLE_MS) return
         lastScanAt = t
+        refreshSettings()
         val root = activeRoot() ?: return
         val pkg = root.packageName?.toString()
         val monitored = MonitoredApp.fromPackage(pkg) != null
@@ -283,6 +307,11 @@ open class AntiscrollService : AccessibilityService() {
     }
 
     private suspend fun persist() {
+        val pause = tracker.state.toSavedPause()
+        if (pause != lastSavedPause) {
+            stats.savePause(pause)
+            lastSavedPause = pause
+        }
         val d = tracker.state.toDayStats() ?: return
         if (d == lastSaved) return
         stats.save(d)

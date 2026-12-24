@@ -83,6 +83,8 @@ private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, u
 
     val (todayState, week) = todayView(live.tracker, history, LocalDate.now().toEpochDay())
 
+    val paused = live.tracker.blockedUntilMs?.let { it > System.currentTimeMillis() } == true
+
     // Partie libre en cours (onglet Jeux) : plein écran, par-dessus les onglets.
     var playing by rememberSaveable { mutableStateOf(false) }
     var playingKind by rememberSaveable { mutableStateOf<PuzzleKind?>(null) }
@@ -96,11 +98,11 @@ private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, u
             TAB_HOME -> HomeScreen(todayState, week, settings, serviceEnabled, openA11y)
             TAB_APPS -> AppsScreen(settings, serviceEnabled, live.detection, { app, on ->
                 update { s -> s.copy(enabledApps = if (on) s.enabledApps + app else s.enabledApps - app) }
-            }, openA11y)
+            }, openA11y, paused)
             TAB_GAMES -> GamesScreen(settings.freePlayDifficulty, { d -> update { it.copy(freePlayDifficulty = d) } }) { kind ->
                 playingKind = kind; playing = true
             }
-            else -> LimitsScreen(settings, update) // TAB_LIMITS
+            else -> LimitsScreen(settings, paused, update) // TAB_LIMITS
         }
     }
 }

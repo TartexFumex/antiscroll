@@ -40,6 +40,10 @@ data class TrackerState(
     /** Jour (epochDay) auquel se rapportent les compteurs « today ». */
     val day: Long? = null,
 ) {
+    fun toSavedPause(): SavedPause? {
+        return SavedPause(blockedUntilMs ?: return null, blockCause ?: return null)
+    }
+
     fun toDayStats(): DayStats? = day?.let { DayStats(it, todayByApp, blocksToday, dailyBonusMs) }
 }
 
@@ -77,6 +81,17 @@ class SessionTracker(
             day = stats.epochDay,
         )
     }
+
+    /** Reprend la pause en cours après un redémarrage du service. */
+    fun restorePause(pause: SavedPause, nowMs: Long) {
+        if (state.blockedUntilMs != null || pause.untilMs <= nowMs) return
+        // Horloge du téléphone reculée depuis : une pause ne dure jamais plus d'un jour.
+        if (pause.untilMs - nowMs > MAX_PAUSE_MS) return
+        state = state.copy(blockedUntilMs = pause.untilMs, blockCause = pause.cause)
+    }
+
+    /** Une pause (mode classique) est-elle en cours ? */
+    fun isPaused(nowMs: Long): Boolean = state.blockedUntilMs?.let { nowMs < it } == true
 
     fun update(nowMs: Long, detection: Detection): Action {
         rollDay(nowMs)
@@ -219,5 +234,7 @@ class SessionTracker(
         const val PAUSE_CUT_RATIO = 0.10
         /** Part du plafond quotidien rendue par une série de mini-jeux réussie. */
         const val DAY_BONUS_RATIO = 0.05
+        /** Un jour, plus l'heure du passage à l'heure d'hiver. */
+        private const val MAX_PAUSE_MS = 25 * 60 * Limits.MINUTE
     }
 }

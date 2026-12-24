@@ -2,9 +2,11 @@ package app.antiscroll.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.antiscroll.core.DayStats
+import app.antiscroll.core.SavedPause
 import app.antiscroll.core.pruneHistory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -15,12 +17,22 @@ private val Context.statsStore by preferencesDataStore(name = "stats")
 /** Historique quotidien (30 jours max), stocké uniquement sur le téléphone. */
 class StatsRepository(private val context: Context) {
     private val key = stringSetPreferencesKey("days")
+    private val pauseKey = stringPreferencesKey("pause")
 
     val history: Flow<List<DayStats>> = context.statsStore.data.map { prefs ->
         prefs[key].orEmpty().mapNotNull(DayStats::decode).sortedBy { it.epochDay }
     }
 
     suspend fun day(epochDay: Long): DayStats? = history.first().firstOrNull { it.epochDay == epochDay }
+
+    /** Dernière pause enregistrée ; peut être déjà finie. */
+    suspend fun pause(): SavedPause? = context.statsStore.data.first()[pauseKey]?.let(SavedPause::decode)
+
+    suspend fun savePause(pause: SavedPause?) {
+        context.statsStore.edit { prefs ->
+            if (pause == null) prefs.remove(pauseKey) else prefs[pauseKey] = SavedPause.encode(pause)
+        }
+    }
 
     suspend fun save(day: DayStats) {
         context.statsStore.edit { prefs ->

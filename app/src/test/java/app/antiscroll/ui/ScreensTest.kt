@@ -313,4 +313,22 @@ class ScreensTest {
         rule.setContent { AntiscrollTheme(dark = false) { AntiscrollApp(TAB_LIMITS, {}) { LimitsScreen(Settings(hardcore = true)) {} } } }
         rule.onAllNodesWithText("Niveau du jeu").assertCountEquals(0)
     }
+
+    @Test fun `apps and limits say that some changes wait for the end of the pause`() {
+        var tab by mutableStateOf(TAB_LIMITS)
+        var paused by mutableStateOf(true)
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                AntiscrollApp(tab, {}) {
+                    if (tab == TAB_LIMITS) LimitsScreen(Settings(), paused) {}
+                    else AppsScreen(Settings(), true, Detection.Ignored, { _, _ -> }, {}, paused)
+                }
+            }
+        }
+        rule.onNodeWithText(PAUSED_TEXT).assertIsDisplayed()
+        tab = TAB_APPS
+        rule.onNodeWithText(PAUSED_TEXT).assertIsDisplayed()
+        paused = false
+        rule.onAllNodesWithText(PAUSED_TEXT).assertCountEquals(0)
+    }
 }
