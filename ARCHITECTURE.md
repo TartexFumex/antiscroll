@@ -48,6 +48,7 @@ est testé de bout en bout avec un écran simulé (`service/ServiceHarness`) : g
 | `core/DetectionRules.kt` | **tous les identifiants de vues** propres à chaque appli |
 | `core/FeedDetector.kt` | `ScreenSnapshot` → `Detection` ; heuristique « pager vertical plein écran » |
 | `core/SharedFeedGate.kt` | exception pour une vidéo envoyée en message |
+| `core/PauseGate.kt` | pendant une pause : messages et profil Instagram seulement |
 | `core/SessionTracker.kt` | compte le temps, décide alerte / blocage / fermeture (`Action`) |
 | `core/EjectSequencer.kt` | séquence de gestes pour fermer un flux (BACK puis HOME) |
 | `core/FeedScrollMeter.kt` | mode hardcore : budget de scroll du fil d'accueil |
@@ -93,9 +94,11 @@ documentés et peuvent changer à chaque mise à jour de ces applis.** Ils sont 
 |---|---|---|
 | `feedViewIds` YouTube (`reel_recycler`, `reel_player_page_container`, `reel_watch_player`) | reconnaître les Shorts | en place depuis la v0.1.0, avec l'heuristique de secours en appui |
 | `feedViewIds` Instagram (`clips_viewer_*`, `clips_video_container`) | reconnaître les Reels | idem |
-| `MESSAGE_VIEW_IDS` (`direct_thread_view`, `message_list`, …) | reconnaître une conversation Instagram | **devinés, non confirmés** |
-| `TAB_BAR_VIEW_IDS` Instagram (`tab_bar`, `feed_tab`, `clips_tab`, …) | savoir si l'écran précédent avait la barre d'onglets | **devinés ; ignorés tant qu'aucun n'a été vu** |
-| `NOT_FEED_VIEW_IDS` liste des conversations Instagram (`inbox_refreshable_thread_list_recyclerview`) | ne pas compter son défilement comme du fil | **deviné, non confirmé** |
+| `MESSAGE_VIEW_IDS` (`direct_thread_header`, `direct_thread_view`, …) | reconnaître une conversation Instagram | `direct_thread_header` et `row_thread_composer_edittext` relevés par un autre projet public (Instagram 451) ; les autres **devinés** |
+| `INBOX_VIEW_IDS` (`direct_inbox_action_bar`, …) | reconnaître la liste des conversations | `direct_inbox_action_bar` relevé par un autre projet public ; l'autre **deviné** |
+| `PROFILE_VIEW_IDS` (`profile_tab_layout`, …) | reconnaître un profil | relevés par un autre projet public (Instagram 451) |
+| `TAB_BAR_VIEW_IDS` Instagram (`tab_bar`, `feed_tab`, `clips_tab`, …) | savoir si l'écran précédent avait la barre d'onglets | relevés par deux autres projets publics, pas encore sur le téléphone de Matthieu ; `selected` n'est annoncé qu'après un premier changement d'onglet |
+| `NOT_FEED_VIEW_IDS` liste des conversations Instagram (`INBOX_VIEW_IDS`) | ne pas compter son défilement comme du fil | voir plus haut |
 | `NOT_FEED_VIEW_IDS` stories Instagram (`reel_viewer_*`) | ne pas compter les stories comme du scroll de fil | **devinés, non confirmés** |
 | `NOT_FEED_VIEW_IDS` YouTube (`watch_player`, `player_view`) | ne pas compter la page d'une vidéo regardée | **non confirmés** |
 | `MESSAGING_PACKAGES` | messageries d'où peut venir une vidéo envoyée | noms de paquets publics, fiables |
@@ -124,8 +127,14 @@ alerte à 80 %.
   Afficher le blocage directement, ou faire HOME seul, laisse YouTube passer la vidéo en
   incrustation (popup) par-dessus l'écran d'accueil.
 - Pendant la pause, toute réouverture d'une appli surveillée réaffiche l'écran de blocage.
+- **Messages Instagram** (`PauseGate`) : pendant une pause ou au plafond du jour, ouvrir Instagram
+  l'envoie sur ses messages (`INBOX_LINKS`, trois liens essayés dans l'ordre, 3 s chacun).
+  Messages, conversations, profil et vidéo envoyée en message restent utilisables. Un autre onglet
+  (accueil, recherche, Reels) ferme l'appli et affiche l'écran de blocage. L'écran est relu chaque
+  seconde pendant ce temps. Si les messages ne sont jamais reconnus (identifiants ou lien changés),
+  Instagram est bloqué en entier.
 - **Plafond quotidien** : le blocage dure jusqu'à minuit et ne ferme que le flux (le reste de
-  l'appli reste ouvert). L'écran dit « Demain », sans compte à rebours, et s'enlève seul après la
+  l'appli reste ouvert, sauf sur Instagram). L'écran dit « Demain », sans compte à rebours, et s'enlève seul après la
   durée d'une pause (le flux, lui, reste fermé). Il ne compte qu'un seul blocage dans les stats.
 - La pause est enregistrée (`SavedPause`, clé `pause` du DataStore `stats`) : elle reprend si Android
   relance le service. Décocher une appli, passer en hardcore ou changer le plafond du jour pendant

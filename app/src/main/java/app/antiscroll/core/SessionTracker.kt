@@ -93,7 +93,8 @@ class SessionTracker(
     /** Une pause (mode classique) est-elle en cours ? */
     fun isPaused(nowMs: Long): Boolean = state.blockedUntilMs?.let { nowMs < it } == true
 
-    fun update(nowMs: Long, detection: Detection): Action {
+    /** [exempt] : écran qui reste ouvert pendant une pause (messages et profil Instagram, [PauseGate]). */
+    fun update(nowMs: Long, detection: Detection, exempt: Boolean = false): Action {
         rollDay(nowMs)
 
         if (limits.hardcore) return hardcore(nowMs, detection)
@@ -102,9 +103,11 @@ class SessionTracker(
             if (nowMs < until) {
                 leaveFeed(nowMs)
                 val app = detection.app ?: return Action.None
-                // Plafond du jour : seul le flux est fermé, le reste de l'appli reste utilisable.
+                if (exempt) return Action.None
+                // Plafond du jour : seul le flux est fermé, le reste de l'appli reste utilisable
+                // (sauf Instagram, qui n'a que ses messages et le profil).
                 if (state.blockCause == BlockReason.DAILY_CAP) {
-                    return if (detection is Detection.ShortFeed) Action.Block(until, BlockReason.DAILY_CAP, app) else Action.None
+                    return if (detection is Detection.ShortFeed || app.messagesInPause) Action.Block(until, BlockReason.DAILY_CAP, app) else Action.None
                 }
                 return Action.Block(until, BlockReason.COOLDOWN, app)
             }

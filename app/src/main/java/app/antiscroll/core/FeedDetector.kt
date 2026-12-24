@@ -6,6 +6,8 @@ data class ScreenSnapshot(
     val viewIds: Set<String> = emptySet(),
     /** Une vue défilante verticale occupe presque tout l'écran (heuristique de secours). */
     val fullScreenVerticalPager: Boolean = false,
+    /** Parmi [viewIds], ceux des vues sélectionnées (onglet actif). */
+    val selectedIds: Set<String> = emptySet(),
 )
 
 sealed interface Detection {

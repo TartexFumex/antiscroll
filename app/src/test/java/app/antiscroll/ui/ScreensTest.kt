@@ -158,7 +158,7 @@ class ScreensTest {
         rule.onNodeWithText("20 min de Reels aujourd'hui.").assertIsDisplayed()
         rule.onNodeWithText("inspire… expire…").assertIsDisplayed()
         rule.onNodeWithText("5:00").assertIsDisplayed()
-        rule.onNodeWithText("Instagram reste verrouillé jusqu'à la fin du compte à rebours.").assertIsDisplayed()
+        rule.onNodeWithText("Instagram reste verrouillé jusqu'à la fin du compte à rebours, sauf tes messages et ton profil.").assertIsDisplayed()
         rule.onNodeWithText("Retour à l'accueil").performClick()
         assertEquals(true, home)
     }

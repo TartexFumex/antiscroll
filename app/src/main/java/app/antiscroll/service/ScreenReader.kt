@@ -18,6 +18,7 @@ internal class ScreenReader(private val detector: FeedDetector) {
      */
     fun read(root: AccessibilityNodeInfo, packageName: String?, screenHeight: Int): ScreenSnapshot {
         val ids = HashSet<String>()
+        val selected = HashSet<String>()
         var pager = false
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
         val bounds = Rect()
@@ -26,7 +27,10 @@ internal class ScreenReader(private val detector: FeedDetector) {
             val node = queue.removeFirst()
             visited++
             if (!node.isVisibleToUser) continue
-            node.viewIdResourceName?.let(ids::add)
+            node.viewIdResourceName?.let {
+                ids += it
+                if (node.isSelected) selected += it
+            }
             if (!pager && node.isScrollable && screenHeight > 0) {
                 node.getBoundsInScreen(bounds)
                 pager = detector.isShortsPager(
@@ -36,7 +40,7 @@ internal class ScreenReader(private val detector: FeedDetector) {
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
         }
-        return ScreenSnapshot(packageName, ids, pager)
+        return ScreenSnapshot(packageName, ids, pager, selected)
     }
 
     private companion object {

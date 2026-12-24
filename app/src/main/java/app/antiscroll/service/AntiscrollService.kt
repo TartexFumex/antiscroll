@@ -1,7 +1,9 @@
 package app.antiscroll.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -18,6 +20,7 @@ import app.antiscroll.core.GlobalStep
 import app.antiscroll.core.Limits
 import app.antiscroll.core.MiniGameReward
 import app.antiscroll.core.MonitoredApp
+import app.antiscroll.core.PauseGate
 import app.antiscroll.core.SavedPause
 import app.antiscroll.core.ScreenSnapshot
 import app.antiscroll.core.SessionTracker
@@ -56,6 +59,7 @@ open class AntiscrollService : AccessibilityService() {
     private val detector = FeedDetector(rules)
     private val screenReader = ScreenReader(detector)
     private val sharedGate = SharedFeedGate(rules)
+    private val pauseGate = PauseGate(rules, links = INBOX_LINKS.size)
     private val feedMeter = FeedScrollMeter()
     private val tracker = SessionTracker()
     private val ejector = EjectSequencer()
@@ -77,6 +81,8 @@ open class AntiscrollService : AccessibilityService() {
         private set
     /** Dernière détection : flux de vidéos courtes, autre écran d'une appli surveillée, ou rien. */
     private var current: Detection = Detection.Ignored
+    /** [current] reste ouvert malgré la pause (messages et profil Instagram). */
+    private var exempt = false
     /** Ids de l'écran affiché, pour savoir si un défilement est du scroll de fil. */
     private var screenIds: Set<String> = emptySet()
     private var lastScanAt = 0L
@@ -123,7 +129,9 @@ open class AntiscrollService : AccessibilityService() {
             while (true) {
                 delay(Limits.SECOND)
                 refreshSettings()
-                if (current is Detection.ShortFeed || overlay.isShowing) apply(tracker.update(now(), current))
+                if (current is Detection.ShortFeed || overlay.isShowing) apply(tracker.update(now(), current, exempt))
+                // Instagram pendant une pause : un changement d'onglet peut n'envoyer qu'un événement ignoré.
+                if (pauseGate.isWatching) scan(force = true)
                 closeOldCapScreen()
             }
         }
@@ -172,7 +180,19 @@ open class AntiscrollService : AccessibilityService() {
         screenIds = snapshot.viewIds
         current = sharedGate.apply(snapshot, detector.detect(snapshot, settings.enabledApps), t)
         LiveStatus.set { it.copy(detection = current) }
-        apply(tracker.update(t, current))
+        val gate = pauseGate.apply(snapshot, current, t, paused = tracker.isPaused(t))
+        exempt = gate.exempt
+        if (exempt && overlay.isShowing) overlay.hide()
+        gate.openInbox?.let(::openInstagramInbox)
+        apply(tracker.update(t, current, exempt))
+    }
+
+    /** Envoie Instagram sur ses messages. Si le lien n'est pas compris, [PauseGate] essaie le suivant. */
+    private fun openInstagramInbox(link: Int) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(INBOX_LINKS[link]))
+            .setPackage(foregroundPkg)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
     }
 
     /**
@@ -201,6 +221,7 @@ open class AntiscrollService : AccessibilityService() {
             sharedGate.onScroll(event.scrollDeltaYCompat(), event.fromIndex, screenHeight(), now(), event.firstChildTop())
         ) {
             current = sharedGate.end(current)
+            exempt = false
             apply(tracker.update(now(), current))
         }
     }
@@ -371,6 +392,12 @@ open class AntiscrollService : AccessibilityService() {
         /** Les changements de contenu arrivent en rafale : on ne relit l'écran qu'à ce rythme. */
         const val SCAN_THROTTLE_MS = 800L
         const val PERSIST_EVERY_MS = 30 * Limits.SECOND
+        /** Liens vers les messages d'Instagram, essayés dans l'ordre (non documentés par Instagram). */
+        val INBOX_LINKS = listOf(
+            "https://www.instagram.com/direct/inbox/",
+            "instagram://direct-inbox",
+            "instagram://direct_inbox",
+        )
         /** Fil d'accueil fermé de nouveau dans ce délai = même salve de scroll. */
         const val FEED_CLOSE_TOAST_GAP_MS = 3 * Limits.SECOND
     }
