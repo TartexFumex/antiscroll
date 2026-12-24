@@ -70,7 +70,11 @@ open class AntiscrollService : AccessibilityService() {
     /** Réglages appliqués ; en retard sur [wantedSettings] pendant une pause (voir [refreshSettings]). */
     private var settings = Settings()
     /** Réglages choisis dans l'appli, null tant qu'ils ne sont pas lus. */
-    private var wantedSettings: Settings? = null
+    internal var wantedSettings: Settings? = null
+        private set
+    /** Compteurs et pause enregistrés ont été relus (pour les tests). */
+    internal var isRestored = false
+        private set
     /** Dernière détection : flux de vidéos courtes, autre écran d'une appli surveillée, ou rien. */
     private var current: Detection = Detection.Ignored
     /** Ids de l'écran affiché, pour savoir si un défilement est du scroll de fil. */
@@ -97,6 +101,7 @@ open class AntiscrollService : AccessibilityService() {
                 lastSavedPause = it
                 tracker.restorePause(it, now())
             }
+            isRestored = true
             LiveStatus.set { it.copy(tracker = tracker.state) }
         }
         // Sauvegarde régulière des stats du jour (seulement si elles ont changé).
