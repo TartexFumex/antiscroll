@@ -267,7 +267,7 @@ class ScreensTest {
                 AntiscrollApp(0, {}) { HomeScreen(today.copy(blocksToday = 3), week, Settings(hardcore = true), true) {} }
             }
         }
-        rule.onNodeWithText("Mode hardcore : 3 fermetures aujourd'hui").assertIsDisplayed()
+        rule.onNodeWithText("3 fermetures").assertIsDisplayed()
         rule.onAllNodesWithText("Session en cours", substring = true).assertCountEquals(0)
     }
 
@@ -339,5 +339,40 @@ class ScreensTest {
         rule.onNodeWithText("C'est fini pour aujourd'hui. Le reste de l'appli YouTube reste ouvert.").assertExists()
         rule.onAllNodesWithText("540:00").assertCountEquals(0)
         assertEquals("C'est fini pour aujourd'hui. Rendez-vous demain.", capText(MonitoredApp.TIKTOK))
+    }
+
+    @Test fun `hardcore home shows closures instead of zero minutes`() {
+        val w = (94L..100L).map { DayStats(it, blocks = if (it == 100L) 8 else if (it == 99L) 4 else 0) }
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                AntiscrollApp(0, {}) { HomeScreen(TrackerState(blocksToday = 8, day = 100), w, Settings(hardcore = true), true) {} }
+            }
+        }
+        rule.onNodeWithText("8 fermetures").assertIsDisplayed()
+        rule.onNodeWithText("12 fermetures").assertExists()
+        rule.onAllNodesWithText("0 min").assertCountEquals(0)
+        fun height(day: Long) = rule.onNodeWithTag("week-bar-$day").fetchSemanticsNode().size.height
+        assertEquals(height(100) / 2f, height(99).toFloat(), 2f)
+        assertEquals("1 fermeture", closuresText(1))
+    }
+
+    @Test fun `a service killed by the phone is said to be stopped`() {
+        var tab by mutableStateOf(TAB_HOME)
+        var stopped by mutableStateOf(true)
+        rule.setContent {
+            AntiscrollTheme(dark = false) {
+                AntiscrollApp(tab, {}) {
+                    if (tab == TAB_HOME) HomeScreen(today, week, Settings(), true, stopped) {}
+                    else AppsScreen(Settings(), true, Detection.Ignored, { _, _ -> }, {}, serviceStopped = stopped)
+                }
+            }
+        }
+        rule.onNodeWithText("Antiscroll est arrêté").assertIsDisplayed()
+        tab = TAB_APPS
+        rule.onNodeWithText("Antiscroll est arrêté").performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText("Service actif").assertCountEquals(0)
+        stopped = false
+        rule.onNodeWithText("Service actif").performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText("Antiscroll est arrêté").assertCountEquals(0)
     }
 }

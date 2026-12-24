@@ -59,18 +59,24 @@ fun HomeScreen(
     week: List<DayStats>,
     settings: Settings,
     serviceEnabled: Boolean,
+    serviceStopped: Boolean = false,
     onEnableService: () -> Unit,
 ) {
     val p = LocalPalette.current
     ScreenTitle("Aujourd'hui")
     if (!serviceEnabled) EnableServiceCard(onEnableService)
+    else if (serviceStopped) StoppedServiceCard(onEnableService)
 
     AsCard {
-        SmallText("Temps de scroll")
-        Text(formatMinutes(today.todayMs), color = p.ink, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 46.sp)
+        // En hardcore, rien n'est regardé : on montre ce qui a été fermé.
+        SmallText(if (settings.hardcore) "Mode hardcore" else "Temps de scroll")
+        Text(
+            if (settings.hardcore) closuresText(today.blocksToday) else formatMinutes(today.todayMs),
+            color = p.ink, fontSize = if (settings.hardcore) 34.sp else 44.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 46.sp,
+        )
         val cap = settings.dailyCapMinutes
         if (settings.hardcore) {
-            SmallText("Mode hardcore : ${today.blocksToday} fermeture${if (today.blocksToday > 1) "s" else ""} aujourd'hui")
+            if (today.todayMs > 0) SmallText("Temps de scroll aujourd'hui : ${formatMinutes(today.todayMs)}")
         } else if (cap > 0) {
             ProgressBar(today.todayMs.toFloat() / (cap * Limits.MINUTE + today.dailyBonusMs), Modifier.padding(top = 6.dp))
             SmallText(dailyCapText(cap, today.dailyBonusMs))
@@ -80,7 +86,7 @@ fun HomeScreen(
         }
     }
 
-    val apps = MonitoredApp.entries.filter { it in settings.enabledApps || (today.todayByApp[it] ?: 0) > 0 }
+    val apps = MonitoredApp.entries.filter { (it in settings.enabledApps && !settings.hardcore) || (today.todayByApp[it] ?: 0) > 0 }
     if (apps.isNotEmpty()) {
         AsCard {
             apps.forEachIndexed { i, app ->
@@ -98,24 +104,30 @@ fun HomeScreen(
         val blocks = week.sumOf { it.blocks }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Cette semaine", color = p.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            SmallText(if (blocks == 1) "1 blocage" else "$blocks blocages")
+            SmallText(if (settings.hardcore) closuresText(blocks) else if (blocks == 1) "1 blocage" else "$blocks blocages")
         }
-        WeekBars(week)
+        WeekBars(week, byBlocks = settings.hardcore)
     }
 }
 
+/** « 1 fermeture », « 12 fermetures » : ce que le mode hardcore a fermé. */
+fun closuresText(n: Int): String = "$n fermeture${if (n > 1) "s" else ""}"
+
+/** Hauteur des barres : temps de scroll, ou nombre de fermetures avec [byBlocks] (mode hardcore). */
 @Composable
-fun WeekBars(week: List<DayStats>) {
+fun WeekBars(week: List<DayStats>, byBlocks: Boolean = false) {
     val p = LocalPalette.current
-    val max = (week.maxOfOrNull { it.totalMs } ?: 0L).coerceAtLeast(1L)
+    fun value(d: DayStats): Long = if (byBlocks) d.blocks.toLong() else d.totalMs
+    val max = (week.maxOfOrNull(::value) ?: 0L).coerceAtLeast(1L)
     val days = listOf("L", "M", "M", "J", "V", "S", "D")
     Row(Modifier.fillMaxWidth().height(110.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         week.forEach { d ->
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    val f = (d.totalMs.toFloat() / max).coerceIn(0.04f, 1f)
+                    val f = (value(d).toFloat() / max).coerceIn(0.04f, 1f)
                     Box(
                         Modifier.fillMaxWidth().fillMaxHeight(f)
+                            .testTag("week-bar-${d.epochDay}")
                             .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
                             .background(if (d.blocks > 0) p.accent else p.track),
                     )
@@ -142,6 +154,22 @@ fun EnableServiceCard(onEnableService: () -> Unit) {
     }
 }
 
+/** Le service est activé dans les réglages Android, mais il ne tourne pas. */
+@Composable
+fun StoppedServiceCard(onOpenSettings: () -> Unit) {
+    val p = LocalPalette.current
+    AsCard(color = p.accentSoft) {
+        Text("Antiscroll est arrêté", color = p.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        SmallText("Le téléphone a coupé le service : rien n'est surveillé. Désactive puis réactive Antiscroll dans les réglages d'accessibilité.")
+        SmallText("Pour l'éviter : Réglages › Applis › Antiscroll › Batterie › Sans restriction.", size = 12.sp)
+        Button(
+            onClick = onOpenSettings, shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
+            modifier = Modifier.padding(top = 4.dp),
+        ) { Text("Ouvrir les réglages d'accessibilité", fontWeight = FontWeight.Bold) }
+    }
+}
+
 /* ---------- Apps ---------- */
 
 @Composable
@@ -152,6 +180,7 @@ fun AppsScreen(
     onToggle: (MonitoredApp, Boolean) -> Unit,
     onEnableService: () -> Unit,
     paused: Boolean = false,
+    serviceStopped: Boolean = false,
 ) {
     val p = LocalPalette.current
     ScreenTitle("Apps surveillées")
@@ -168,7 +197,9 @@ fun AppsScreen(
             }
         }
     }
-    if (serviceEnabled) {
+    if (serviceEnabled && serviceStopped) {
+        StoppedServiceCard(onEnableService)
+    } else if (serviceEnabled) {
         AsCard(color = p.accentSoft) {
             Text("Service actif", color = p.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             SmallText("Accessibilité activée · aucune donnée envoyée")

@@ -215,6 +215,12 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
   ce qu'aucun mot ne soit coupé (testé sur 320 dp avec police à 150 %).
 - Le verrou vit dans le service (pas sauvegardé) : il saute si Android relance le service.
 
+## État du service dans l'appli
+
+- `isServiceEnabled` dit si le service est activé dans Android ; `Live.serviceRunning` s'il tourne
+  vraiment. Activé mais pas lancé après 4 s : la carte « Antiscroll est arrêté » s'affiche.
+- En hardcore, l'Accueil montre les fermetures (total et barres de la semaine), pas les minutes.
+
 ## Onglet Jeux (parties libres)
 
 - `ui/GamesScreen.kt` : choix du niveau, « Série au hasard » (parmi les 10 jeux, quels que soient
