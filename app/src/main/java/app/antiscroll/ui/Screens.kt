@@ -151,9 +151,11 @@ fun AppsScreen(
     detection: Detection,
     onToggle: (MonitoredApp, Boolean) -> Unit,
     onEnableService: () -> Unit,
+    paused: Boolean = false,
 ) {
     val p = LocalPalette.current
     ScreenTitle("Apps surveillées")
+    if (paused) PausedCard()
     MonitoredApp.entries.forEach { app ->
         AsCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -174,6 +176,17 @@ fun AppsScreen(
         }
     } else {
         EnableServiceCard(onEnableService)
+    }
+}
+
+const val PAUSED_TEXT = "Désactiver une appli, changer de mode ou de plafond prendra effet à la fin de la pause."
+
+/** Prévient que certains réglages attendent la fin de la pause. */
+@Composable
+private fun PausedCard() {
+    AsCard(color = LocalPalette.current.accentSoft) {
+        Text("Pause en cours", color = LocalPalette.current.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        SmallText(PAUSED_TEXT)
     }
 }
 
@@ -259,7 +272,7 @@ private fun Modifier.bringIntoViewOnEntry(enabled: Boolean = true): Modifier {
 }
 
 @Composable
-fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
+fun LimitsScreen(settings: Settings, paused: Boolean = false, onChange: ((Settings) -> Settings) -> Unit) {
     val p = LocalPalette.current
     val timed = !settings.hardcore
     var kindsOpen by rememberSaveable { mutableStateOf(false) }
@@ -270,6 +283,7 @@ fun LimitsScreen(settings: Settings, onChange: ((Settings) -> Settings) -> Unit)
         return
     }
     ScreenTitle("Limites")
+    if (paused) PausedCard()
     AsCard(color = if (settings.hardcore) p.accentSoft else p.card) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Mode hardcore", color = p.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
