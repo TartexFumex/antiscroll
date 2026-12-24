@@ -22,13 +22,32 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
+            android:name=".ui.AppActivity"
+            android:exported="false" />
+
+        <!-- Les deux icônes de l'appli, une seule active à la fois (voir AppIcon). Ne pas renommer
+             ces entrées : les raccourcis de l'écran d'accueil pointent vers elles. -->
+        <activity-alias
             android:name=".ui.MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".ui.AppActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.MainActivityBlocked"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_blocked"
+            android:targetActivity=".ui.AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <receiver
             android:name=".data.InstallResultReceiver"
