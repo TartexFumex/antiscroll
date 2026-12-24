@@ -90,7 +90,7 @@ class AntiscrollServiceTest {
     @Test fun `counters survive a restart of the service`() {
         h = ServiceHarness(classic)
         h.shorts(); h.waitSeconds(120)
-        h.home(); h.waitSeconds(31)
+        h.home(); h.waitForPeriodicSave()
         h.restart()
         assertEquals(120_000L, live.tracker.todayMs)
     }
