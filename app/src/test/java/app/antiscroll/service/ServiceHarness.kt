@@ -31,6 +31,12 @@ class TestService : AntiscrollService() {
     var root: AccessibilityNodeInfo? = null
     override fun activeRoot() = root
     override fun now() = clock()
+
+    /** Types d'événements demandés à Android : les autres n'arrivent pas (voir [ServiceHarness.event]). */
+    var eventTypes = -1
+    var monitoredVisible = false
+    override fun listenTo(eventTypes: Int) { this.eventTypes = eventTypes }
+    override fun isMonitoredVisible() = monitoredVisible
     fun connect() = onServiceConnected()
 
     companion object {
@@ -124,6 +130,7 @@ class ServiceHarness(settings: Settings, private val start: Long = nextStart()) 
     }
 
     fun event(type: Int, pkg: String, edit: AccessibilityEvent.() -> Unit = {}) {
+        if (service.eventTypes and type == 0) return
         @Suppress("DEPRECATION")
         service.onAccessibilityEvent(AccessibilityEvent.obtain(type).apply { packageName = pkg; edit() })
     }

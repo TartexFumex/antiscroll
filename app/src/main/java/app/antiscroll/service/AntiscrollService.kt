@@ -36,6 +36,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -90,6 +91,9 @@ open class AntiscrollService : AccessibilityService() {
     private var lastFeedCloseAt = 0L
     /** Depuis quand l'écran « plafond du jour » est affiché. */
     private var capScreenSince: Long? = null
+    /** Reçoit-on tous les événements, ou seulement les changements de fenêtre ? Voir [updateListening]. */
+    private var listeningAll = true
+    private var quietJob: Job? = null
     /** Dernière appli au premier plan (hors volet des notifications), pour repérer une réouverture. */
     private var foregroundPkg: String? = null
     private var lastSaved: DayStats? = null
@@ -102,6 +106,7 @@ open class AntiscrollService : AccessibilityService() {
         stats = StatsRepository(applicationContext)
         phone = PhoneState(this)
         LiveStatus.set { it.copy(serviceRunning = true) }
+        updateListening(null)
         // Reprend les compteurs du jour (le service peut être tué et relancé par Android).
         scope.launch {
             stats.day(today())?.let { tracker.restore(it, now()) }
@@ -163,11 +168,51 @@ open class AntiscrollService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 if (isOtherAppOpening(event)) overlay.hide()
+                updateListening(event.packageName)
                 scan(force = true)
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> if (monitored) scan(force = false)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (monitored) onScrolled(event)
         }
+    }
+
+    /**
+     * Batterie : les changements de contenu et les défilements ne servent que dans les applis
+     * surveillées. Ailleurs, on ne demande à Android que les changements de fenêtre (il ne produit
+     * alors plus les autres pour nous), qui suffisent à voir une appli surveillée s'ouvrir.
+     *
+     * On réécoute tout dès qu'une appli surveillée ([opened]) s'annonce. On n'arrête qu'après
+     * [QUIET_AFTER_MS] sans aucune à l'écran, en revérifiant : l'écran actif est parfois mal annoncé.
+     */
+    private fun updateListening(opened: CharSequence?) {
+        quietJob?.cancel()
+        if (MonitoredApp.fromPackage(opened) != null) {
+            if (listeningAll) return
+            listeningAll = true
+            listenTo(ALL_EVENTS)
+            // Ce qui a changé pendant la bascule n'a pas été reçu : on relit l'écran.
+            scope.launch {
+                delay(RESCAN_AFTER_LISTEN_MS)
+                scan(force = true)
+            }
+            return
+        }
+        if (!listeningAll) return
+        quietJob = scope.launch {
+            delay(QUIET_AFTER_MS)
+            val pkg = activeRoot()?.packageName ?: return@launch
+            if (pkg == DetectionRules.SYSTEM_UI_PACKAGE || MonitoredApp.fromPackage(pkg) != null || isMonitoredVisible()) return@launch
+            listeningAll = false
+            listenTo(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        }
+    }
+
+    /** Une appli surveillée est-elle visible, même sans être active (écran partagé, incrustation) ? */
+    protected open fun isMonitoredVisible(): Boolean =
+        windows.any { MonitoredApp.fromPackage(it.root?.packageName) != null }
+
+    protected open fun listenTo(eventTypes: Int) {
+        serviceInfo = (serviceInfo ?: return).apply { this.eventTypes = eventTypes }
     }
 
     /**
@@ -421,6 +466,11 @@ open class AntiscrollService : AccessibilityService() {
         const val SCAN_THROTTLE_MS = 800L
         /** Les fenêtres qui bougent juste après « accueil » ne sont pas une autre appli qui s'ouvre. */
         const val OVERLAY_SETTLE_MS = 1_500L
+        /** Comme dans `accessibility_service.xml`. */
+        const val ALL_EVENTS = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_SCROLLED
+        const val QUIET_AFTER_MS = 5 * Limits.SECOND
+        const val RESCAN_AFTER_LISTEN_MS = 700L
         const val PERSIST_EVERY_MS = 30 * Limits.SECOND
         /** Liens vers les messages d'Instagram, essayés dans l'ordre (non documentés par Instagram). */
         val INBOX_LINKS = listOf(
