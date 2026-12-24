@@ -57,7 +57,7 @@ class DailyCapTest {
 
     @Test fun `the block survives a restart and ends at midnight`() {
         capReached()
-        h.service.leaveBlockScreen(); h.settle(); h.restart()
+        h.service.leaveBlockScreen(); h.restart()
         h.shorts(); h.waitSeconds(2)
         assertTrue(h.service.isBlockShowing)
         h.home(); h.service.leaveBlockScreen()
