@@ -48,7 +48,7 @@ import app.antiscroll.core.puzzle.PuzzleRules
  */
 
 /**
- * Règles d'une partie libre : une série au hasard parmi les 10 jeux ([kind] null),
+ * Règles d'une partie libre : une série au hasard parmi tous les jeux ([kind] null),
  * ou un seul défi du jeu choisi. Le temps est celui du niveau.
  */
 fun freePlayRules(

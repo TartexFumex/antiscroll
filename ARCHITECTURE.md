@@ -191,9 +191,9 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
 - Chaque fermeture hardcore (flux de vidéos courtes ou fil d'accueil) verrouille toutes les
   applis surveillées (`PuzzleLock`), après 1 s pour laisser passer les gestes BACK/HOME.
 - Tant que c'est verrouillé, ouvrir une appli surveillée affiche `PuzzleGameScreen` par-dessus.
-- Une série = casse-têtes de types différents tirés au hasard parmi 10 (calcul mental, suite
+- Une série = casse-têtes de types différents tirés au hasard parmi 11 (calcul mental, suite
   logique, mémoire de cases, nombres dans l'ordre, mot mélangé, pays et drapeaux, planisphère,
-  capitales, chronologie, Stroop des couleurs), limités aux jeux cochés dans Limites › Jeux. Le niveau (`Difficulty`) fixe
+  capitales, chronologie, Stroop des couleurs, Feu vert), limités aux jeux cochés dans Limites › Jeux. Le niveau (`Difficulty`) fixe
   leur nombre, le temps et la difficulté de chacun : Facile 3 en 1 min, Difficile 4 en 1 min,
   Extrême 5 en 45 s.
   Erreur : la bonne réponse s'affiche 2 s (`MISS_SHOW_MS`, « Raté. Japon : Tokyo. », cases
@@ -211,6 +211,10 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
 - Stroop des couleurs : un nom de couleur écrit dans une autre encre, toucher l'encre.
   3/4/5 manches d'affilée, 4/5/6 couleurs ; boutons pastilles (Facile), noms (Difficile),
   noms écrits dans une couleur trompeuse (Extrême).
+- Feu vert (`ui/ReflexGame.kt`) : un rond gris change de couleur après une attente au hasard ;
+  le toucher s'il devient vert, jamais sinon. 3/4/5 verts, 0,8/0,6/0,45 s pour réagir, pièges
+  rouges (Difficile), rouge et orange (Extrême). Trop tôt, trop tard ou piège : raté. Attentes
+  plus courtes aux niveaux durs : la partie prend au pire 30 % du temps de la série (testé).
 - `WordSafeText` (`ui/GeoGames.kt`) réduit la police d'un nom de pays ou de capitale jusqu'à
   ce qu'aucun mot ne soit coupé (testé sur 320 dp avec police à 150 %).
 - Le verrou vit dans le service (pas sauvegardé) : il saute si Android relance le service.
@@ -223,7 +227,7 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
 
 ## Onglet Jeux (parties libres)
 
-- `ui/GamesScreen.kt` : choix du niveau, « Série au hasard » (parmi les 10 jeux, quels que soient
+- `ui/GamesScreen.kt` : choix du niveau, « Série au hasard » (parmi les 11 jeux, quels que soient
   les jeux cochés dans Limites) ou un seul défi d'un jeu choisi (`freePlayRules`). Temps du niveau.
 - Son niveau est `Settings.freePlayDifficulty` (clé `free_play_difficulty`), distinct de
   `puzzleDifficulty` : le changer ne touche pas au niveau des modes.

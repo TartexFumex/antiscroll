@@ -52,6 +52,7 @@ import app.antiscroll.core.puzzle.Chronology
 import app.antiscroll.core.puzzle.StroopQuiz
 import app.antiscroll.core.puzzle.Difficulty
 import app.antiscroll.core.puzzle.FlagMatch
+import app.antiscroll.core.puzzle.GreenLight
 import app.antiscroll.core.puzzle.MemoryGrid
 import app.antiscroll.core.puzzle.NumberOrder
 import app.antiscroll.core.puzzle.NumberSequence
@@ -168,6 +169,7 @@ fun PuzzleGameScreen(
                     is CapitalQuiz -> CapitalsGame(p, solved, failed)
                     is Chronology -> ChronologyGame(p, solved, failed)
                     is StroopQuiz -> StroopGame(p, solved, failed)
+                    is GreenLight -> GreenLightGame(p, solved, failed, clock)
                 }
             }
         }

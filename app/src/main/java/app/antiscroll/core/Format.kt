@@ -34,3 +34,9 @@ const val MINI_GAME_OFFER = "Réussis le mini-jeu pour gagner un peu de temps."
 
 /** Message après une série réussie. */
 const val MINI_GAME_WON = "Bravo, tu as gagné un peu de temps."
+
+/** Temps de réaction : « 0,32 s ». */
+fun formatReaction(ms: Long): String {
+    val hundredths = (ms.coerceAtLeast(0) + 5) / 10
+    return "${hundredths / 100},${(hundredths % 100).toString().padStart(2, '0')} s"
+}
