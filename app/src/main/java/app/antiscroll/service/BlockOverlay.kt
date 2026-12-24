@@ -20,6 +20,9 @@ class BlockOverlay(private val service: AccessibilityService, private val onMini
     private val window = OverlayWindow(service)
     private var shownUntil: Long? = null
     private var inGame = false
+    /** Quand l'écran de blocage est apparu (horloge du service). */
+    var shownAtMs = 0L
+        private set
     /** Dernier écran de blocage demandé, pour y revenir depuis le mini-jeu. */
     private var lastBlock: BlockContent? = null
 
@@ -43,8 +46,9 @@ class BlockOverlay(private val service: AccessibilityService, private val onMini
     val current: BlockContent? get() = lastBlock
 
     /** Affiche [content] ; sans effet si cette pause est déjà affichée (écran de blocage ou mini-jeu), sauf [force]. */
-    fun show(content: BlockContent, force: Boolean = false) {
+    fun show(content: BlockContent, nowMs: Long, force: Boolean = false) {
         if (!force && window.isShowing && shownUntil == content.untilMs) return
+        if (!window.isShowing) shownAtMs = nowMs
         shownUntil = content.untilMs
         lastBlock = content
         inGame = false
@@ -64,7 +68,7 @@ class BlockOverlay(private val service: AccessibilityService, private val onMini
     }
 
     private fun showGame(content: BlockContent) {
-        val back = { lastBlock?.let { show(it, force = true) } ?: Unit }
+        val back = { lastBlock?.let { show(it, shownAtMs, force = true) } ?: Unit }
         inGame = true
         window.show(onBack = back) {
             PuzzleGameScreen(
