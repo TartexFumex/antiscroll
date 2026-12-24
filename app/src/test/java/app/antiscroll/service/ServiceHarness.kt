@@ -69,14 +69,22 @@ class ServiceHarness(settings: Settings, private val start: Long = nextStart()) 
 
     /** Android tue le service puis le relance. */
     fun restart() {
-        val stats = StatsRepository(app)
-        until("compteurs et pause enregistrés") {
-            val state = LiveStatus.live.value.tracker
-            runBlocking { stats.day(state.day!!) == state.toDayStats() && stats.pause() == state.toSavedPause() }
-        }
+        until("compteurs et pause enregistrés") { isSaved() }
         controller.destroy()
         launchService()
     }
+
+    private fun isSaved(): Boolean {
+        val stats = StatsRepository(app)
+        val state = LiveStatus.live.value.tracker
+        return runBlocking { stats.day(state.day!!) == state.toDayStats() && stats.pause() == state.toSavedPause() }
+    }
+
+    /**
+     * Laisse passer la sauvegarde régulière (toutes les 30 s). Le temps simulé va plus vite que
+     * l'écriture sur disque : la sauvegarde peut tomber un peu plus tard que 30 s simulées.
+     */
+    fun waitForPeriodicSave() = until("sauvegarde régulière") { isSaved().also { if (!it) pass(1_000) } }
 
     fun stop() { controller.destroy() }
 
