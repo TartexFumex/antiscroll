@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import app.antiscroll.data.StatsRepository
 import app.antiscroll.service.AntiscrollService
 import app.antiscroll.service.LiveStatus
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -67,6 +69,9 @@ fun isServiceEnabled(context: Context): Boolean {
     return enabled.split(':').any { it.equals(me, ignoreCase = true) }
 }
 
+/** Temps laissé à Android pour relancer le service avant de le dire arrêté. */
+private const val SERVICE_START_MS = 4_000L
+
 @Composable
 private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, updates: UpdateController, installedVersion: String) {
     val ctx = LocalContext.current
@@ -78,6 +83,15 @@ private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, u
     val history by statsRepo.history.collectAsStateWithLifecycle(initialValue = emptyList())
     val live by LiveStatus.live.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    // Activé dans Android mais pas lancé. On attend un peu : au démarrage, Android met un instant à le relier.
+    var serviceStopped by remember { mutableStateOf(false) }
+    LaunchedEffect(serviceEnabled, live.serviceRunning) {
+        serviceStopped = false
+        if (serviceEnabled && !live.serviceRunning) {
+            delay(SERVICE_START_MS)
+            serviceStopped = true
+        }
+    }
     val update: ((Settings) -> Settings) -> Unit = { t -> scope.launch { settingsRepo.update(t) } }
     val openA11y = { ctx.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
@@ -95,10 +109,10 @@ private fun Root(settingsRepo: SettingsRepository, statsRepo: StatsRepository, u
 
     AntiscrollApp(tab, { tab = it }, banner = { UpdateBanner(updateState, installedVersion, updates::update, updates::dismiss) }) {
         when (tab) {
-            TAB_HOME -> HomeScreen(todayState, week, settings, serviceEnabled, openA11y)
+            TAB_HOME -> HomeScreen(todayState, week, settings, serviceEnabled, serviceStopped, openA11y)
             TAB_APPS -> AppsScreen(settings, serviceEnabled, live.detection, { app, on ->
                 update { s -> s.copy(enabledApps = if (on) s.enabledApps + app else s.enabledApps - app) }
-            }, openA11y, paused)
+            }, openA11y, paused, serviceStopped)
             TAB_GAMES -> GamesScreen(settings.freePlayDifficulty, { d -> update { it.copy(freePlayDifficulty = d) } }) { kind ->
                 playingKind = kind; playing = true
             }
