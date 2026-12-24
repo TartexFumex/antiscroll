@@ -70,6 +70,7 @@ open class AntiscrollService : AccessibilityService() {
     private lateinit var puzzles: PuzzleOverlay
     private lateinit var notifier: Notifier
     private lateinit var stats: StatsRepository
+    private lateinit var phone: PhoneState
 
     /** Réglages appliqués ; en retard sur [wantedSettings] pendant une pause (voir [refreshSettings]). */
     private var settings = Settings()
@@ -99,6 +100,7 @@ open class AntiscrollService : AccessibilityService() {
         puzzles = PuzzleOverlay(this, onUnlocked = puzzleLock::unlock)
         notifier = Notifier(this)
         stats = StatsRepository(applicationContext)
+        phone = PhoneState(this)
         LiveStatus.set { it.copy(serviceRunning = true) }
         // Reprend les compteurs du jour (le service peut être tué et relancé par Android).
         scope.launch {
@@ -129,9 +131,13 @@ open class AntiscrollService : AccessibilityService() {
             while (true) {
                 delay(Limits.SECOND)
                 refreshSettings()
-                if (current is Detection.ShortFeed || overlay.isShowing) apply(tracker.update(now(), current, exempt))
+                if (current is Detection.ShortFeed || overlay.isShowing) {
+                    // Écran éteint sur une vidéo : elle n'est plus regardée, le temps s'arrête.
+                    apply(tracker.update(now(), if (phone.isScreenOn) current else Detection.Ignored, exempt))
+                }
+                if ((overlay.isShowing || puzzles.isShowing) && phone.isRinging) makeRoomForCall()
                 // Instagram pendant une pause : un changement d'onglet peut n'envoyer qu'un événement ignoré.
-                if (pauseGate.isWatching) scan(force = true)
+                if (pauseGate.isWatching && phone.isScreenOn) scan(force = true)
                 closeOldCapScreen()
             }
         }
@@ -155,10 +161,32 @@ open class AntiscrollService : AccessibilityService() {
         if (event.packageName?.toString() == packageName) return
         val monitored = MonitoredApp.fromPackage(event.packageName) != null
         when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> scan(force = true)
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                if (isOtherAppOpening(event)) overlay.hide()
+                scan(force = true)
+            }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> if (monitored) scan(force = false)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (monitored) onScrolled(event)
         }
+    }
+
+    /**
+     * L'écran de blocage est affiché et une autre appli s'ouvre dessous (appel plein écran, réveil…) :
+     * il ne doit pas la cacher. L'appli bloquée reste bloquée, l'écran revient si on la rouvre.
+     */
+    private fun isOtherAppOpening(event: AccessibilityEvent): Boolean {
+        val pkg = event.packageName?.toString() ?: return false
+        return overlay.isShowing && event.isFullScreen &&
+            now() - overlay.shownAtMs > OVERLAY_SETTLE_MS &&
+            pkg != DetectionRules.SYSTEM_UI_PACKAGE && pkg !in phone.homePackages &&
+            MonitoredApp.fromPackage(pkg) == null
+    }
+
+    /** Un appel sonne : la notification d'appel s'affiche sous nos écrans, on les enlève. */
+    private fun makeRoomForCall() {
+        if (overlay.isShowing) overlay.hide()
+        // Le jeu couvre une appli verrouillée : retour à l'accueil, elle reste verrouillée.
+        if (puzzles.isShowing) puzzles.goHome()
     }
 
     /** Relit l'écran et met à jour la détection. Hors [force], au plus une fois par [SCAN_THROTTLE_MS]. */
@@ -203,7 +231,7 @@ open class AntiscrollService : AccessibilityService() {
         val app = MonitoredApp.fromPackage(pkg)?.takeIf { it in settings.enabledApps }
         if (puzzleLock.shouldShowGame(t, app, settings.puzzleGame, settings.hardcore)) {
             if (overlay.isShowing) overlay.hide()
-            puzzles.show(settings.puzzleDifficulty, settings.puzzleKinds)
+            if (!phone.isRinging) puzzles.show(settings.puzzleDifficulty, settings.puzzleKinds)
             current = Detection.Ignored
             LiveStatus.set { it.copy(detection = current) }
             return true
@@ -267,7 +295,7 @@ open class AntiscrollService : AccessibilityService() {
                 }
             }
             is Action.Block -> {
-                val show = { overlay.show(blockContent(action.untilMs, action.reason, action.app)) }
+                val show = { if (!phone.isRinging) overlay.show(blockContent(action.untilMs, action.reason, action.app), now()) }
                 if (overlay.isShowing) {
                     show()
                 } else {
@@ -324,7 +352,7 @@ open class AntiscrollService : AccessibilityService() {
                 if (content == null) overlay.hide()
                 else overlay.show(
                     blockContent(reward.untilMs, content.reason, content.app, notice = MINI_GAME_WON),
-                    force = true,
+                    now(), force = true,
                 )
             }
             is MiniGameReward.DayExtended -> {
@@ -391,6 +419,8 @@ open class AntiscrollService : AccessibilityService() {
     private companion object {
         /** Les changements de contenu arrivent en rafale : on ne relit l'écran qu'à ce rythme. */
         const val SCAN_THROTTLE_MS = 800L
+        /** Les fenêtres qui bougent juste après « accueil » ne sont pas une autre appli qui s'ouvre. */
+        const val OVERLAY_SETTLE_MS = 1_500L
         const val PERSIST_EVERY_MS = 30 * Limits.SECOND
         /** Liens vers les messages d'Instagram, essayés dans l'ordre (non documentés par Instagram). */
         val INBOX_LINKS = listOf(

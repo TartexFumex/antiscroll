@@ -127,6 +127,10 @@ alerte à 80 %.
   Afficher le blocage directement, ou faire HOME seul, laisse YouTube passer la vidéo en
   incrustation (popup) par-dessus l'écran d'accueil.
 - Pendant la pause, toute réouverture d'une appli surveillée réaffiche l'écran de blocage.
+- **Autre appli par-dessus** (`PhoneState`) : un appel qui sonne (`AudioManager.MODE_RINGTONE`) ou une
+  autre appli qui s'ouvre en plein écran enlève l'écran de blocage (et le jeu du mode jeu), sans
+  lever le blocage. Limite : en silencieux, Android peut ne pas annoncer la sonnerie.
+- Écran éteint sur une vidéo : le temps ne compte plus.
 - **Messages Instagram** (`PauseGate`) : pendant une pause ou au plafond du jour, ouvrir Instagram
   l'envoie sur ses messages (`INBOX_LINKS`, trois liens essayés dans l'ordre, 3 s chacun).
   Messages, conversations, profil et vidéo envoyée en message restent utilisables. Un autre onglet
