@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import app.antiscroll.core.Action
 import app.antiscroll.core.BlockReason
@@ -27,7 +28,8 @@ import app.antiscroll.core.puzzle.PuzzleLock
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
 import app.antiscroll.data.StatsRepository
-import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,7 +47,7 @@ import kotlinx.coroutines.launch
  *
  * Voir ARCHITECTURE.md pour le déroulé complet.
  */
-class AntiscrollService : AccessibilityService() {
+open class AntiscrollService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     // Logique (core/), sans dépendance à Android.
@@ -83,7 +85,7 @@ class AntiscrollService : AccessibilityService() {
         LiveStatus.set { it.copy(serviceRunning = true) }
         // Reprend les compteurs du jour (le service peut être tué et relancé par Android).
         scope.launch {
-            stats.day(LocalDate.now().toEpochDay())?.let { tracker.restore(it, now()) }
+            stats.day(today())?.let { tracker.restore(it, now()) }
             LiveStatus.set { it.copy(tracker = tracker.state) }
         }
         // Sauvegarde régulière des stats du jour (seulement si elles ont changé).
@@ -125,7 +127,7 @@ class AntiscrollService : AccessibilityService() {
         val t = now()
         if (!force && t - lastScanAt < SCAN_THROTTLE_MS) return
         lastScanAt = t
-        val root = rootInActiveWindow ?: return
+        val root = activeRoot() ?: return
         val pkg = root.packageName?.toString()
         val monitored = MonitoredApp.fromPackage(pkg) != null
         if (pkg != null && pkg != DetectionRules.SYSTEM_UI_PACKAGE && pkg != foregroundPkg) {
@@ -287,8 +289,17 @@ class AntiscrollService : AccessibilityService() {
         lastSaved = d
     }
 
+    private fun today() = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
     private fun screenHeight() = resources.displayMetrics.heightPixels
-    private fun now() = System.currentTimeMillis()
+
+    /** Pour les tests du service. */
+    internal val isBlockShowing get() = overlay.isShowing
+    internal val isPuzzleShowing get() = puzzles.isShowing
+    internal fun leaveBlockScreen() = overlay.goHome()
+
+    /** Horloge et écran actif : remplacés dans les tests du service (Robolectric). */
+    protected open fun now() = System.currentTimeMillis()
+    protected open fun activeRoot(): AccessibilityNodeInfo? = rootInActiveWindow
 
     /** Distance de défilement ; Android ne la donne qu'à partir de la version 9 (API 28), 0 sinon. */
     private fun AccessibilityEvent.scrollDeltaYCompat() = if (Build.VERSION.SDK_INT >= 28) scrollDeltaY else 0
