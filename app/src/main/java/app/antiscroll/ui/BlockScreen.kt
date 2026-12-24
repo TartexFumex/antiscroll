@@ -48,6 +48,10 @@ fun blockTitle(reason: BlockReason) = when (reason) {
     BlockReason.SESSION_LIMIT -> "Respire."
 }
 
+fun capText(app: MonitoredApp): String =
+    if (app.feedLabel == app.label) "C'est fini pour aujourd'hui. Rendez-vous demain."
+    else "C'est fini pour aujourd'hui. Le reste de l'appli ${app.label} reste ouvert."
+
 /**
  * Écran de blocage du design Calme. [clock] est injectable pour les tests.
  *
@@ -75,6 +79,8 @@ fun BlockScreen(
         while (now < untilMs) { delay(250); now = clock() }
     }
     val left = (untilMs - now).coerceAtLeast(0)
+    // Plafond du jour : pas de compte à rebours, le flux ne revient qu'à minuit.
+    val tomorrow = reason == BlockReason.DAILY_CAP && left > 0
     // Défile sur les petits écrans ou avec une grande police : aucun bouton n'est coupé.
     BoxWithConstraints(Modifier.fillMaxSize().background(BlockColors.background)) {
         val ring = if (maxHeight < 680.dp) 190.dp else 240.dp
@@ -98,16 +104,17 @@ fun BlockScreen(
                 Canvas(Modifier.fillMaxSize()) {
                     val w = 14.dp.toPx()
                     drawArc(BlockColors.track, 0f, 360f, false, style = Stroke(w))
-                    drawArc(BlockColors.ring, -90f, 360f * left / total, false, style = Stroke(w, cap = StrokeCap.Round))
+                    drawArc(BlockColors.ring, -90f, if (tomorrow) 360f else 360f * left / total, false, style = Stroke(w, cap = StrokeCap.Round))
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(formatCountdown(left), color = BlockColors.ink, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, modifier = Modifier.testTag("block-countdown"))
+                    Text(if (tomorrow) "Demain" else formatCountdown(left), color = BlockColors.ink, fontSize = if (tomorrow) 40.sp else 52.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope, modifier = Modifier.testTag("block-countdown"))
                     if (left > 0) Text("inspire… expire…", color = BlockColors.ink.copy(alpha = .75f), fontSize = 13.sp, fontFamily = Manrope)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    if (left > 0) "${app.label} reste verrouillé jusqu'à la fin du compte à rebours."
+                    if (tomorrow) capText(app)
+                    else if (left > 0) "${app.label} reste verrouillé jusqu'à la fin du compte à rebours."
                     else "Pause terminée. Tu peux reprendre, ou faire autre chose.",
                     color = BlockColors.ink.copy(alpha = .8f), textAlign = TextAlign.Center, fontSize = 14.sp, fontFamily = Manrope,
                     modifier = Modifier.fillMaxWidth(),

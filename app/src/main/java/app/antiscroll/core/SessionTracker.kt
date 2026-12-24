@@ -101,7 +101,12 @@ class SessionTracker(
         state.blockedUntilMs?.let { until ->
             if (nowMs < until) {
                 leaveFeed(nowMs)
-                return detection.app?.let { Action.Block(until, BlockReason.COOLDOWN, it) } ?: Action.None
+                val app = detection.app ?: return Action.None
+                // Plafond du jour : seul le flux est fermé, le reste de l'appli reste utilisable.
+                if (state.blockCause == BlockReason.DAILY_CAP) {
+                    return if (detection is Detection.ShortFeed) Action.Block(until, BlockReason.DAILY_CAP, app) else Action.None
+                }
+                return Action.Block(until, BlockReason.COOLDOWN, app)
             }
             state = state.copy(blockedUntilMs = null, blockCause = null)
         }
@@ -134,7 +139,7 @@ class SessionTracker(
             else -> null
         }
         if (reason != null) {
-            val until = nowMs + limits.cooldownMs
+            val until = if (reason == BlockReason.DAILY_CAP) nextDay(nowMs) else nowMs + limits.cooldownMs
             state = state.copy(blockedUntilMs = until, blockCause = reason, blocksToday = state.blocksToday + 1)
             resetSession()
             leaveFeed(nowMs)
@@ -218,6 +223,18 @@ class SessionTracker(
     private fun resetSession() {
         state = state.copy(sessionMs = 0)
         warned = false
+    }
+
+    /** Premier instant du lendemain (minuit), par dichotomie sur [dayOf] : juste aussi au changement d'heure. */
+    private fun nextDay(nowMs: Long): Long {
+        val today = dayOf(nowMs)
+        var before = nowMs
+        var after = nowMs + MAX_PAUSE_MS
+        while (after - before > 1) {
+            val mid = (before + after) / 2
+            if (dayOf(mid) == today) before = mid else after = mid
+        }
+        return after
     }
 
     private fun rollDay(nowMs: Long) {

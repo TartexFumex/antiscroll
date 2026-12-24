@@ -124,6 +124,9 @@ alerte à 80 %.
   Afficher le blocage directement, ou faire HOME seul, laisse YouTube passer la vidéo en
   incrustation (popup) par-dessus l'écran d'accueil.
 - Pendant la pause, toute réouverture d'une appli surveillée réaffiche l'écran de blocage.
+- **Plafond quotidien** : le blocage dure jusqu'à minuit et ne ferme que le flux (le reste de
+  l'appli reste ouvert). L'écran dit « Demain », sans compte à rebours, et s'enlève seul après la
+  durée d'une pause (le flux, lui, reste fermé). Il ne compte qu'un seul blocage dans les stats.
 - La pause est enregistrée (`SavedPause`, clé `pause` du DataStore `stats`) : elle reprend si Android
   relance le service. Décocher une appli, passer en hardcore ou changer le plafond du jour pendant
   une pause ne s'applique qu'à sa fin (`Settings.heldDuringPause`) ; un message le dit dans Apps et Limites.

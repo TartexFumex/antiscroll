@@ -12,6 +12,7 @@ class MiniGameRewardTest {
     private val reels = Detection.ShortFeed(MonitoredApp.INSTAGRAM)
     private val home = Detection.Ignored
     private val dms = Detection.OtherScreen(MonitoredApp.INSTAGRAM)
+    private val youtubeVideo = Detection.OtherScreen(MonitoredApp.YOUTUBE)
     private val day = 24 * 60 * MINUTE
 
     private fun tracker(limits: Limits = Limits()) = SessionTracker(limits) { it / day }
@@ -64,8 +65,8 @@ class MiniGameRewardTest {
         val tr = tracker(Limits(dailyCapMs = 60 * MINUTE, sessionMaxMs = 2 * 60 * MINUTE))
         val (block, t) = tr.watchUntilBlocked()
         assertEquals(BlockReason.DAILY_CAP, block.reason)
-        // Pendant la pause, la cause reste le plafond (l'écran affiche « Toujours en pause »).
-        assertTrue(tr.update(t + SECOND, dms) is Action.Block)
+        // Rouvrir le flux : toujours le plafond.
+        assertEquals(BlockReason.DAILY_CAP, (tr.update(t + SECOND, reels) as Action.Block).reason)
         assertEquals(BlockReason.DAILY_CAP, tr.miniGameCause(t + SECOND))
         val reward = tr.onMiniGameWon(t + 2 * SECOND) as MiniGameReward.DayExtended
         assertEquals(3 * MINUTE, reward.addedMs)
@@ -77,12 +78,18 @@ class MiniGameRewardTest {
         assertTrue(t2 - t in (3 * MINUTE - 5 * SECOND)..(3 * MINUTE + 5 * SECOND))
     }
 
-    @Test fun `without a mini game the daily cap keeps blocking after the pause`() {
+    @Test fun `without a mini game the daily cap blocks the feed until midnight and counts once`() {
         val tr = tracker(Limits(dailyCapMs = 60 * MINUTE, sessionMaxMs = 2 * 60 * MINUTE))
-        val (block, _) = tr.watchUntilBlocked()
-        tr.update(block.untilMs + SECOND, home)
-        tr.update(block.untilMs + 2 * SECOND, reels)
-        assertTrue(tr.update(block.untilMs + 3 * SECOND, reels) is Action.Block)
+        val (block, t) = tr.watchUntilBlocked()
+        assertEquals(day, block.untilMs)
+        for (at in listOf(t + 6 * MINUTE, t + 60 * MINUTE, day - SECOND)) {
+            assertEquals(Action.Block(day, BlockReason.DAILY_CAP, MonitoredApp.INSTAGRAM), tr.update(at, reels))
+            assertEquals(Action.None, tr.update(at, youtubeVideo))
+        }
+        assertEquals(1, tr.state.blocksToday)
+        // Minuit : tout repart de zéro.
+        assertEquals(Action.None, tr.update(day, reels))
+        assertEquals(0, tr.state.todayMs)
     }
 
     @Test fun `bonus is saved with the day and dropped the next day`() {

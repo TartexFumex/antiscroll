@@ -81,6 +81,8 @@ open class AntiscrollService : AccessibilityService() {
     private var screenIds: Set<String> = emptySet()
     private var lastScanAt = 0L
     private var lastFeedCloseAt = 0L
+    /** Depuis quand l'écran « plafond du jour » est affiché. */
+    private var capScreenSince: Long? = null
     /** Dernière appli au premier plan (hors volet des notifications), pour repérer une réouverture. */
     private var foregroundPkg: String? = null
     private var lastSaved: DayStats? = null
@@ -122,6 +124,7 @@ open class AntiscrollService : AccessibilityService() {
                 delay(Limits.SECOND)
                 refreshSettings()
                 if (current is Detection.ShortFeed || overlay.isShowing) apply(tracker.update(now(), current))
+                closeOldCapScreen()
             }
         }
     }
@@ -261,6 +264,17 @@ open class AntiscrollService : AccessibilityService() {
             }
         }
         LiveStatus.set { it.copy(tracker = tracker.state) }
+    }
+
+    /**
+     * Plafond du jour : le blocage dure jusqu'à minuit, mais son écran s'enlève tout seul après la
+     * durée d'une pause, comme les autres, pour ne pas couvrir le téléphone toute la journée.
+     */
+    private fun closeOldCapScreen() {
+        val shown = overlay.isShowing && overlay.current?.reason == BlockReason.DAILY_CAP
+        if (!shown) capScreenSince = null
+        else if (capScreenSince == null) capScreenSince = now()
+        else if (now() - capScreenSince!! >= tracker.limits.cooldownMs && !overlay.isPlaying) overlay.hide()
     }
 
     /** Écran de blocage de la pause en cours, avec l'offre de mini-jeu du mode classique. */
