@@ -84,6 +84,10 @@ plein écran.
    l'accueil de YouTube passerait pour des Shorts.
 5. Sinon → `OtherScreen` (l'appli est ouverte, mais hors du flux).
 
+Batterie : hors des applis surveillées, le service ne demande à Android que les changements de
+fenêtre (`updateListening`), pas les changements de contenu ni les défilements. Il redemande tout dès
+qu'une appli surveillée s'ouvre, et ne se restreint qu'après 5 s sans aucune visible.
+
 ### Identifiants de vues : ce qui est sûr et ce qui ne l'est pas
 
 Les identifiants viennent du code interne de YouTube et d'Instagram. **Ils ne sont pas
