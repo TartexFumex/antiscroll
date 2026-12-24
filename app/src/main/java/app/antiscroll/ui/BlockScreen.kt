@@ -49,7 +49,8 @@ fun blockTitle(reason: BlockReason) = when (reason) {
 }
 
 fun capText(app: MonitoredApp): String =
-    if (app.feedLabel == app.label) "C'est fini pour aujourd'hui. Rendez-vous demain."
+    if (app.messagesInPause) "C'est fini pour aujourd'hui. Tes messages et ton profil restent ouverts."
+    else if (app.feedLabel == app.label) "C'est fini pour aujourd'hui. Rendez-vous demain."
     else "C'est fini pour aujourd'hui. Le reste de l'appli ${app.label} reste ouvert."
 
 /**
@@ -114,6 +115,7 @@ fun BlockScreen(
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
                     if (tomorrow) capText(app)
+                    else if (left > 0 && app.messagesInPause) "${app.label} reste verrouillé jusqu'à la fin du compte à rebours, sauf tes messages et ton profil."
                     else if (left > 0) "${app.label} reste verrouillé jusqu'à la fin du compte à rebours."
                     else "Pause terminée. Tu peux reprendre, ou faire autre chose.",
                     color = BlockColors.ink.copy(alpha = .8f), textAlign = TextAlign.Center, fontSize = 14.sp, fontFamily = Manrope,

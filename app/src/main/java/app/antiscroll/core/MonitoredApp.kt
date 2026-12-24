@@ -8,9 +8,11 @@ enum class MonitoredApp(
     /** Ce qui est surveillé, pour l'écran Apps. */
     val scopeLabel: String,
     val packages: Set<String>,
+    /** Pendant une pause, les messages et le profil restent ouverts, le reste est fermé ([PauseGate]). */
+    val messagesInPause: Boolean = false,
 ) {
     YOUTUBE("YouTube", "Shorts", "Shorts uniquement", setOf("com.google.android.youtube")),
-    INSTAGRAM("Instagram", "Reels", "Reels uniquement", setOf("com.instagram.android")),
+    INSTAGRAM("Instagram", "Reels", "Reels uniquement", setOf("com.instagram.android"), messagesInPause = true),
     TIKTOK("TikTok", "TikTok", "Tout le fil", setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"));
 
     companion object {
