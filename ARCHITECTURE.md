@@ -20,7 +20,7 @@ est fragile. Lisez-le avant de modifier la détection ou les règles de blocage.
  └──────────────┬──────────────────────────────────────────────┬──────────────┘
                 │ LiveStatus (StateFlow en mémoire)             │ StatsRepository
                 ▼                                               ▼ (DataStore)
-        ui/MainActivity (Compose)  ◄──── SettingsRepository (DataStore) ────┘
+        ui/AppActivity (Compose)   ◄──── SettingsRepository (DataStore) ────┘
 ```
 
 Il n'y a pas de serveur. L'appli et le service tournent dans le même processus et partagent
@@ -60,6 +60,7 @@ est testé de bout en bout avec un écran simulé (`service/ServiceHarness`) : g
 | `service/ScreenReader.kt` | parcours de l'arbre d'accessibilité → `ScreenSnapshot` |
 | `service/OverlayWindow.kt` | fenêtre Compose plein écran `TYPE_ACCESSIBILITY_OVERLAY`, partagée par les deux écrans suivants |
 | `service/BlockOverlay.kt` | affiche `BlockScreen` (mode classique) et, depuis son bouton « Mini-jeu », les casse-têtes |
+| `service/AppIcon.kt` | icône de l'appli : normale ou cadenas pendant un blocage |
 | `service/PuzzleOverlay.kt`, `ui/PuzzleScreen.kt` | mode jeu : écran des casse-têtes |
 | `data/SettingsRepository.kt` | `Settings` (ce que l'utilisateur règle) et leur conversion en `Limits` |
 | `data/GithubUpdates.kt` | requête à l'API GitHub, téléchargement, installation via `PackageInstaller` |
@@ -225,13 +226,26 @@ Désactivé par défaut. Les curseurs de temps sont grisés.
   vraiment. Activé mais pas lancé après 4 s : la carte « Antiscroll est arrêté » s'affiche.
 - En hardcore, l'Accueil montre les fermetures (total et barres de la semaine), pas les minutes.
 
+## Icône de l'appli
+
+- Pendant un blocage (pause, plafond du jour, ou jeu à réussir en mode jeu), l'icône du lanceur
+  devient un cadenas ; elle redevient normale à la fin. Le hardcore sans mode jeu ferme le flux
+  sans bloquer dans la durée : l'icône n'y change pas.
+- Deux `activity-alias` du manifeste (`.ui.MainActivity` et `.ui.MainActivityBlocked`) visent
+  `AppActivity` ; `AppIcon` en active une et désactive l'autre. **Ne pas les renommer** : les
+  raccourcis posés sur l'écran d'accueil pointent vers eux.
+- Le service vérifie chaque seconde (`updateIcon`), sauf quand Antiscroll est à l'écran : le
+  changement attend alors sa fermeture.
+- Le lanceur peut mettre quelques secondes à se redessiner, et certains déplacent ou retirent le
+  raccourci. À vérifier sur téléphone.
+
 ## Onglet Jeux (parties libres)
 
 - `ui/GamesScreen.kt` : choix du niveau, « Série au hasard » (parmi les 11 jeux, quels que soient
   les jeux cochés dans Limites) ou un seul défi d'un jeu choisi (`freePlayRules`). Temps du niveau.
 - Son niveau est `Settings.freePlayDifficulty` (clé `free_play_difficulty`), distinct de
   `puzzleDifficulty` : le changer ne touche pas au niveau des modes.
-- `FreePlayScreen` s'affiche en plein écran par-dessus les onglets (`MainActivity`). Réussite :
+- `FreePlayScreen` s'affiche en plein écran par-dessus les onglets (`AppActivity`). Réussite :
   « Bravo ! » puis Rejouer ou Retour ; erreur ou temps écoulé : nouvelle série. Aucun effet sur
   les limites, le verrou du mode jeu, les bonus ni les statistiques.
 

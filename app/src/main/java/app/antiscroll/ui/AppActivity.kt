@@ -31,13 +31,15 @@ import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
 import app.antiscroll.data.StatsRepository
 import app.antiscroll.service.AntiscrollService
+import app.antiscroll.service.AppIcon
 import app.antiscroll.service.LiveStatus
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-class MainActivity : ComponentActivity() {
+/** L'unique activité. Le téléphone la lance par l'une des deux entrées décrites dans [AppIcon]. */
+class AppActivity : ComponentActivity() {
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +52,17 @@ class MainActivity : ComponentActivity() {
         // Vérification des mises à jour : seulement quand on ouvre l'appli (pas à la rotation).
         if (savedInstanceState == null) updates.checkOnOpen()
         setContent { AntiscrollTheme { Root(settingsRepo, statsRepo, updates, installedVersion()) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        LiveStatus.set { it.copy(appVisible = true) }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        LiveStatus.set { it.copy(appVisible = false) }
+        AppIcon(applicationContext).onAppHidden()
     }
 
     private fun installedVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"

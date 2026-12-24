@@ -72,6 +72,7 @@ open class AntiscrollService : AccessibilityService() {
     private lateinit var notifier: Notifier
     private lateinit var stats: StatsRepository
     private lateinit var phone: PhoneState
+    private lateinit var icon: AppIcon
 
     /** Réglages appliqués ; en retard sur [wantedSettings] pendant une pause (voir [refreshSettings]). */
     private var settings = Settings()
@@ -105,6 +106,7 @@ open class AntiscrollService : AccessibilityService() {
         notifier = Notifier(this)
         stats = StatsRepository(applicationContext)
         phone = PhoneState(this)
+        icon = AppIcon(applicationContext)
         LiveStatus.set { it.copy(serviceRunning = true) }
         updateListening(null)
         // Reprend les compteurs du jour (le service peut être tué et relancé par Android).
@@ -144,6 +146,7 @@ open class AntiscrollService : AccessibilityService() {
                 // Instagram pendant une pause : un changement d'onglet peut n'envoyer qu'un événement ignoré.
                 if (pauseGate.isWatching && phone.isScreenOn) scan(force = true)
                 closeOldCapScreen()
+                updateIcon()
             }
         }
     }
@@ -371,6 +374,16 @@ open class AntiscrollService : AccessibilityService() {
         else if (now() - capScreenSince!! >= tracker.limits.cooldownMs && !overlay.isPlaying) overlay.hide()
     }
 
+    /**
+     * Icône cadenas tant qu'un blocage dure : pause ou plafond du jour (classique), jeu à réussir (mode jeu).
+     * Pas de changement quand Antiscroll est à l'écran : certains téléphones fermeraient l'appli.
+     */
+    private fun updateIcon() {
+        if (!isRestored || wantedSettings == null || LiveStatus.live.value.appVisible) return
+        val puzzleToSolve = settings.hardcore && settings.puzzleGame && puzzleLock.isLocked
+        icon.show(blocked = tracker.isPaused(now()) || puzzleToSolve)
+    }
+
     /** Écran de blocage de la pause en cours, avec l'offre de mini-jeu du mode classique. */
     private fun blockContent(untilMs: Long, reason: BlockReason, app: MonitoredApp, notice: String? = null) =
         BlockOverlay.BlockContent(
@@ -457,6 +470,8 @@ open class AntiscrollService : AccessibilityService() {
         if (::overlay.isInitialized) overlay.hide()
         if (::puzzles.isInitialized) puzzles.hide()
         LiveStatus.set { it.copy(serviceRunning = false) }
+        // Service désactivé : plus rien n'est bloqué. S'il est relancé, il relit la pause en cours.
+        if (::icon.isInitialized && !LiveStatus.live.value.appVisible) icon.show(blocked = false)
         scope.cancel()
         super.onDestroy()
     }
