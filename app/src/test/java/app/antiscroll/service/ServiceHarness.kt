@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ApplicationProvider
 import app.antiscroll.data.Settings
 import app.antiscroll.data.SettingsRepository
+import app.antiscroll.data.StatsRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Robolectric
@@ -63,28 +64,38 @@ class ServiceHarness(settings: Settings, private val start: Long = nextStart()) 
         controller = Robolectric.buildService(TestService::class.java).create()
         service = controller.get()
         service.connect()
-        settle()
+        until("service prêt") { service.isRestored && service.wantedSettings != null }
     }
 
     /** Android tue le service puis le relance. */
     fun restart() {
-        settle()
+        val stats = StatsRepository(app)
+        until("compteurs et pause enregistrés") {
+            val state = LiveStatus.live.value.tracker
+            runBlocking { stats.day(state.day!!) == state.toDayStats() && stats.pause() == state.toSavedPause() }
+        }
         controller.destroy()
         launchService()
     }
 
     fun stop() { controller.destroy() }
 
-    /** Laisse finir les lectures et écritures des réglages (faites hors du fil principal). */
-    fun settle() = repeat(8) {
-        shadowOf(Looper.getMainLooper()).idle()
-        Thread.sleep(15)
-        shadowOf(Looper.getMainLooper()).idle()
+    /**
+     * Les réglages et les stats se lisent et s'écrivent hors du fil principal, en temps réel :
+     * on attend que ce soit fait, sans durée fixe (les machines de CI sont lentes).
+     */
+    private fun until(what: String, done: () -> Boolean) {
+        repeat(1_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (done()) return
+            Thread.sleep(10)
+        }
+        error("Toujours pas : $what")
     }
 
     fun change(transform: (Settings) -> Settings) {
-        runBlocking { repo.update(transform); repo.settings.first() }
-        if (::controller.isInitialized) settle()
+        val wanted = runBlocking { repo.update(transform); repo.settings.first() }
+        if (::controller.isInitialized) until("réglages reçus") { service.wantedSettings == wanted }
     }
 
     fun pass(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
